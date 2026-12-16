@@ -94,7 +94,7 @@ def _song_card(row: Row, rows: list[Row], pitch: bool) -> None:
         head += ui.song_info(row)
         body = (f'{head}<div style="font-size:12px;color:#A3A3A3;margin-top:4px">'
                 f'{ui.escape(line)}</div>{ui.chips(row["tags"])}')
-        st.html(links.with_thumbnail(row, body) if released else body)
+        st.html(ui.with_dates(row, links.with_thumbnail(row, body) if released else body))
         if released:
             links.buttons(row)
 

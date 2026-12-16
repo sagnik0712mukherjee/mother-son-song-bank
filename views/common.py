@@ -63,6 +63,30 @@ def song_info(row: Row) -> str:
     )
 
 
+_IST = timezone(timedelta(hours=5, minutes=30))
+
+
+def with_dates(row: Row, body: str) -> str:
+    """body with the song's dates beside it: created, plus updated or (once released) released."""
+    if st.session_state.get("pitch_mode"):
+        return body
+    def day(value: date) -> str:
+        if isinstance(value, datetime):
+            value = value.astimezone(_IST)
+        return f"{value:%d/%m/%Y}"
+    dates = [("Created on", row.get("created_at"))]
+    if row.get("status") == "RELEASED":
+        dates.append(("Released on", row.get("release_date")))
+    else:
+        dates.append(("Updated on", row.get("updated_at")))
+    lines = "".join(
+        f'<div>{label} <span>{day(value) if value else "not set"}</span></div>'
+        for label, value in dates
+    )
+    return (f'<div class="ssmw-head"><div class="ssmw-head-main">{body}</div>'
+            f'<div class="ssmw-dates">{lines}</div></div>')
+
+
 def chips(items: Sequence[Any]) -> str:
     return "".join(
         '<span style="display:inline-block;background:#1F1C08;color:#FFFFFF;border-radius:999px;'

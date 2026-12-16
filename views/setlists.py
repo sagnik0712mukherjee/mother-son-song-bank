@@ -89,8 +89,9 @@ def _detail(setlist: dict) -> None:
         shown, first = ui.paginate(rows, f"setlist_{sid}", reset_on=order)
         for i, row in enumerate(shown, start=first):
             with st.container(border=True, key=f"songcard_{row['id']}_setlist"):
-                st.html(f'<span style="font-size:15px">{i + 1}. {ui.escape(row["title"])}</span>'
-                        f' &nbsp;{ui.badge(row["status"])}{ui.song_info(row)}')
+                st.html(ui.with_dates(row,
+                        f'<span style="font-size:15px">{i + 1}. {ui.escape(row["title"])}</span>'
+                        f' &nbsp;{ui.badge(row["status"])}{ui.song_info(row)}'))
                 if row["status"] == "DROPPED":
                     st.caption("Dropped, so clients won't see it.")
                 _client_feedback([x for x in feedback if x["song_id"] == row["id"]])
