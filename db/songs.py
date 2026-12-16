@@ -38,6 +38,7 @@ EDITABLE_FIELDS = (
 )
 
 VOICES = ("Male", "Female", "Duet")
+TIME_SIGNATURES = ("2/4", "3/4", "4/4", "5/4", "6/8", "7/4", "7/8", "9/8", "12/8")
 
 @st.cache_resource(show_spinner=False)
 def ensure_columns() -> None:
@@ -126,6 +127,7 @@ def list_songs(
     tempo_min: int | None = None,
     tempo_max: int | None = None,
     voices: Iterable[str] = (),
+    time_signature: str | None = None,
 ) -> list[Row]:
     """Songs with their tags and audio info, never the MP3 bytes."""
     where: list[str] = []
@@ -165,6 +167,9 @@ def list_songs(
     if voices := list(voices):
         where.append("s.vocal_type = ANY(%(voices)s)")
         params["voices"] = voices
+    if time_signature:
+        where.append("s.time_signature = %(time_signature)s")
+        params["time_signature"] = time_signature
     if pitch_mode:
         where.append("s.pitchable AND s.status NOT IN ('WIP', 'DROPPED')")
 
@@ -279,6 +284,15 @@ def used_keys() -> list[str]:
         cache=True,
     )
     return [r["musical_key"] for r in rows]
+
+
+def used_time_signatures() -> list[str]:
+    rows = fetch_all(
+        "SELECT DISTINCT time_signature FROM songs WHERE time_signature IS NOT NULL",
+        cache=True,
+    )
+    order = {t: i for i, t in enumerate(TIME_SIGNATURES)}
+    return sorted((r["time_signature"] for r in rows), key=lambda t: (order.get(t, len(order)), t))
 
 
 def storage_used_bytes() -> int:

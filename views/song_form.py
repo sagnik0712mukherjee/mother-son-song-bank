@@ -167,7 +167,10 @@ def render() -> None:
         text("Key", "musical_key", placeholder="F#m")
         st.number_input("Tempo (BPM)", min_value=20, max_value=400, step=1,
                         value=s.get("tempo"), key=f"{k}_tempo")
-        text("Time signature", "time_signature", placeholder="4/4")
+        current = s.get("time_signature")
+        st.pills("Time signature",
+                 list(dict.fromkeys([*songs.TIME_SIGNATURES, *([current] if current else [])])),
+                 default=current, key=f"{k}_time_signature")
 
         st.subheader("Lyrics")
         st.text_area("Lyrics", value=s.get("lyrics") or "", height=300,

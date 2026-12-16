@@ -51,8 +51,8 @@ def badge(status: str) -> str:
 
 
 def song_info(row: Row) -> str:
-    """Voice, key and tempo badges to sit next to a song's status. Blank ones are left out."""
-    items = (row.get("vocal_type"), row.get("musical_key"),
+    """Voice, time signature, key and tempo badges to sit next to a song's status. Blank ones are left out."""
+    items = (row.get("vocal_type"), row.get("time_signature"), row.get("musical_key"),
              f"{row['tempo']} BPM" if row.get("tempo") else None)
     return "".join(
         ' <span style="display:inline-block;border:1px solid #3A3A3A;color:#D4D4D4;'

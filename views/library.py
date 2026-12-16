@@ -35,6 +35,8 @@ def _filters(pitch: bool) -> tuple[list[Row], tuple]:
                           icon=":material/search:", label_visibility="collapsed")
     voice = st.pills("Voice", songs.VOICES)
     voices = [voice] if voice else []
+    signatures = songs.used_time_signatures()
+    signature = st.pills("Time signature", signatures) if signatures else None
     all_tags = [t for t in tags.list_tags() if t["song_count"]]
     names = {t["id"]: t["name"] for t in all_tags}
     selected = st.pills("Mood and style", list(names), format_func=names.get,
@@ -65,12 +67,17 @@ def _filters(pitch: bool) -> tuple[list[Row], tuple]:
     rows = songs.list_songs(query=query, tag_ids=selected, match_all_tags=match_all,
                             statuses=statuses, musical_key=key,
                             singer=singer.strip() or None, pitch_mode=pitch,
-                            tempo_min=tempo_min, tempo_max=tempo_max, voices=voices)
-    return rows, (query, tuple(voices), tuple(selected), match_all, tuple(statuses), key, singer, tempo_min, tempo_max, pitch)
+                            tempo_min=tempo_min, tempo_max=tempo_max, voices=voices,
+                            time_signature=signature)
+    return rows, (query, tuple(voices), signature, tuple(selected), match_all, tuple(statuses), key, singer, tempo_min, tempo_max, pitch)
 
 
 def _set_voice(song_id: int, key: str) -> None:
     songs.update_song(song_id, {"vocal_type": st.session_state[key]})
+
+
+def _set_time_signature(song_id: int, key: str) -> None:
+    songs.update_song(song_id, {"time_signature": st.session_state[key]})
 
 
 def _song_card(row: Row, rows: list[Row], pitch: bool) -> None:
@@ -114,6 +121,10 @@ def _song_card(row: Row, rows: list[Row], pitch: bool) -> None:
                         ui.share_dialog(song_id=sid)
                 st.pills("Voice", songs.VOICES, default=row["vocal_type"], key=f"voice_{sid}",
                          on_change=_set_voice, args=(sid, f"voice_{sid}"))
+                current = row["time_signature"]
+                options = list(dict.fromkeys([*songs.TIME_SIGNATURES, *([current] if current else [])]))
+                st.pills("Time signature", options, default=current, key=f"timesig_{sid}",
+                         on_change=_set_time_signature, args=(sid, f"timesig_{sid}"))
                 st.button("Edit song", icon=":material/edit:", key=f"edit_{sid}",
                           on_click=ui.edit_song, args=(sid,))
             if row["status"] != "DROPPED":
