@@ -58,12 +58,10 @@ def render() -> None:
     shown, _ = ui.paginate(rows, "released", reset_on=order)
     for row in shown:
         with st.container(border=True, key=f"songcard_{row['id']}_released"):
-            summary = [row["singers"], row["musical_key"],
-                       f"{row['tempo']} BPM" if row["tempo"] else None,
-                       _value(row, "release_date"), *row["tags"]]
+            summary = [row["singers"], _value(row, "release_date"), *row["tags"]]
             st.html(links.with_thumbnail(row,
                     f'<span style="font-size:17px">{ui.escape(row["title"])}</span> &nbsp;'
-                    f'{ui.badge("RELEASED")}<div>{ui.chips(summary)}</div>'))
+                    f'{ui.badge("RELEASED")}{ui.song_info(row)}<div>{ui.chips(summary)}</div>'))
             links.buttons(row)
             with st.container(horizontal=True):
                 if row["has_audio"] and st.button(

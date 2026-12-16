@@ -50,6 +50,19 @@ def badge(status: str) -> str:
     )
 
 
+def song_info(row: Row) -> str:
+    """Voice, key and tempo badges to sit next to a song's status. Blank ones are left out."""
+    items = (row.get("vocal_type"), row.get("musical_key"),
+             f"{row['tempo']} BPM" if row.get("tempo") else None)
+    return "".join(
+        ' <span style="display:inline-block;border:1px solid #3A3A3A;color:#D4D4D4;'
+        'border-radius:999px;padding:2px 10px;font-size:12px;line-height:1.4;white-space:nowrap;'
+        f'vertical-align:middle;margin:2px 0">{escape(str(x))}</span>'
+        for x in items
+        if x
+    )
+
+
 def chips(items: Sequence[Any]) -> str:
     return "".join(
         '<span style="display:inline-block;background:#1F1C08;color:#FFFFFF;border-radius:999px;'

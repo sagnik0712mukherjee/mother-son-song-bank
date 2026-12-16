@@ -6,16 +6,14 @@ Built with Python, Streamlit and Neon (Postgres).
 
 ## What it does
 
-- **Library** with search, tags, and filters for status, key, singer and tempo range
-- **Player** with queue, shuffle, lyrics view, and three autoplay modes (off, next song, repeat this song)
-- **Sorting** on every song list: newest, oldest, A to Z, Z to A, tempo slow to fast or fast to slow
-- **Statuses**: Dropped, WIP, Done - L1, Done - L2, Released
-- **Released** songs with full release credits, YouTube / YT Music / Spotify links and thumbnails
-- **Setlists** per client, shareable as a private link with no login
-- **Client feedback**: clients can like, dislike and comment on each song; only the owner sees everyone's feedback
-- **Pitch mode**: a stripped-down view for showing songs in a room
-- **Owner passcode**: client links open without it, everything else needs it
-- **Backup** download from Settings
+- **Catalogue** songs with audio, lyrics, credits, key, tempo, voice (male, female or duet), tags and status
+- **Find** songs by searching, filtering and sorting
+- **Play** songs on laptop or phone, with a queue, shuffle and autoplay
+- **Track** each song from WIP through to Released, including release credits and streaming-platform links
+- **Organise** songs into setlists for different clients
+- **Share** a song or a setlist through a link that needs no login, and see each client's likes, dislikes and comments
+- **Pitch** songs in person from a restricted view of the library
+- **Protect** the owner side with a passcode, and download a backup from Settings
 
 ## Project structure
 
@@ -23,7 +21,7 @@ Built with Python, Streamlit and Neon (Postgres).
 app.py                      Entry point and navigation
 components/player/          The music player
 core/auth.py                Owner passcode
-core/links.py               Released-song links and thumbnails
+core/links.py               Released-song links
 db/connection.py            Neon connection pool and query helpers
 db/songs.py                 Songs and MP3 uploads
 db/tags.py                  Tags
@@ -33,7 +31,7 @@ db/audio_cache.py           Local disk cache for MP3s
 db/schema.sql               Database schema
 views/                      One file per screen
 views/setlists.py           Setlists (the screen, not the queries)
-ui/theme.css                Styling
+ui/theme.css                App-wide styles
 assets/logo.png             Logo
 scripts/import_numbers.py   One-time import from the old Numbers sheet
 ```
@@ -92,7 +90,8 @@ After this, every push to `main` updates the live app.
 ## Notes
 
 - `base_url` is what client share links are built from. If the app's address changes, change it in the Secrets.
-- MP3s are stored in Neon (max 30 MB per file) and cached on disk in `.audio_cache/`. The cache is safe to delete.
+- MP3s are stored in Neon (max 30 MB per file), cached on disk in `.audio_cache/` and streamed to the browser. The cache is safe to delete.
+- Audio streaming uses Streamlit's internal media file manager (`components/player/player.py`). If playback breaks after a Streamlit upgrade, check there first.
 - Timestamps in the database are stored in UTC. When editing one by hand, include the IST offset: `'2026-12-16 16:30:00+05:30'`.
 - Edits made directly in Neon can take up to 5 minutes to show in the app. Restart or reboot the app to see them at once.
 - Shared songs have no download button, but anything that plays in a browser can be captured by a determined listener. Share accordingly.
