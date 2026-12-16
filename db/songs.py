@@ -34,8 +34,10 @@ EDITABLE_FIELDS = (
     "recording_engineer", "mix_master_engineer",
     "music_label", "production_house", "release_date", "release_note",
     "lyrics", "comments", "pitchable",
-    "youtube_url", "ytmusic_url", "spotify_url",
+    "youtube_url", "ytmusic_url", "spotify_url", "vocal_type",
 )
+
+VOICES = ("Male", "Female", "Duet")
 
 @st.cache_resource(show_spinner=False)
 def ensure_columns() -> None:
@@ -45,7 +47,8 @@ def ensure_columns() -> None:
         ALTER TABLE songs
             ADD COLUMN IF NOT EXISTS youtube_url TEXT,
             ADD COLUMN IF NOT EXISTS ytmusic_url TEXT,
-            ADD COLUMN IF NOT EXISTS spotify_url TEXT
+            ADD COLUMN IF NOT EXISTS spotify_url TEXT,
+            ADD COLUMN IF NOT EXISTS vocal_type TEXT
         """
     )
     execute("ALTER TABLE setlists ADD COLUMN IF NOT EXISTS custom_order BOOLEAN NOT NULL DEFAULT false")
@@ -122,6 +125,7 @@ def list_songs(
     pitch_mode: bool = False,
     tempo_min: int | None = None,
     tempo_max: int | None = None,
+    voices: Iterable[str] = (),
 ) -> list[Row]:
     """Songs with their tags and audio info, never the MP3 bytes."""
     where: list[str] = []
@@ -158,6 +162,9 @@ def list_songs(
     if tempo_max is not None:
         where.append("s.tempo <= %(tempo_max)s")
         params["tempo_max"] = tempo_max
+    if voices := list(voices):
+        where.append("s.vocal_type = ANY(%(voices)s)")
+        params["voices"] = voices
     if pitch_mode:
         where.append("s.pitchable AND s.status NOT IN ('WIP', 'DROPPED')")
 

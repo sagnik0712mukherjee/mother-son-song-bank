@@ -38,7 +38,7 @@ def _save(song_id: int | None, k: str, back: str) -> None:
         return
     fields = {f: state[f"{k}_{f}"] for f in _TEXT_FIELDS}
     fields.update(status=state[f"{k}_status"], tempo=state[f"{k}_tempo"],
-                  pitchable=state[f"{k}_pitchable"])
+                  pitchable=state[f"{k}_pitchable"], vocal_type=state[f"{k}_voice"])
     upload = state.get(f"{k}_mp3")
     try:
         if not fields["title"].strip():
@@ -152,6 +152,10 @@ def render() -> None:
         st.multiselect("Tags", known, default=s.get("tags", []), accept_new_options=True,
                        key=f"{k}_tags", placeholder="Pick tags, or type a new one and press Enter",
                        label_visibility="collapsed")
+
+        st.subheader("Voice")
+        st.pills("Voice", songs.VOICES, default=s.get("vocal_type"), key=f"{k}_voice",
+                 label_visibility="collapsed")
 
         st.subheader("Credits")
         text("Composer", "composer", default="" if song else "Swastika - Sagnik")

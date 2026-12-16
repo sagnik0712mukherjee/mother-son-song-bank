@@ -1,8 +1,10 @@
 """The music player: one bar fixed to the bottom of the page, on every screen.
 
 Playback, queue, shuffle and the autoplay modes all run in the browser, so
-Streamlit reruns don't interrupt the song. Python is only asked for MP3 bytes,
-one track at a time (the current one, then the next one in advance).
+Streamlit reruns don't interrupt the song. Python is asked for one track at a time
+(the current one, then the next one in advance) and answers with a URL on
+Streamlit's media server, which the browser streams: playback starts after the
+first few seconds of audio arrive, not after the whole file has.
 
 Usage, from any view:
     player.play([player.track(row) for row in rows], start=2)
@@ -14,15 +16,16 @@ And once, at the END of app.py (after the views have run):
 Try it on its own:  streamlit run components/player/player.py
 """
 
-import base64
 import logging
 import time
 import uuid
 from collections.abc import Callable, Mapping, Sequence
 from concurrent.futures import ThreadPoolExecutor
+from concurrent.futures import TimeoutError as StillLoading
 from typing import Any
 
 import streamlit as st
+from streamlit import runtime
 
 Track = dict[str, Any]
 Loader = Callable[[int], bytes | None]
@@ -32,7 +35,9 @@ _WANTED = "_player_wanted"
 _KEY = "music_player"
 _JOBS = "_player_jobs"
 _SENT = "_player_sent"
-_RESEND_AFTER = 8  # seconds before the same MP3 may be pushed to the browser again
+_SERVED = "_player_served"
+_KEEP = 3  # MP3s kept available for streaming: previous, current, next
+_RESEND_AFTER = 2  # seconds before the same URL may be sent to the browser again
 
 # MP3s are fetched here, off the script thread, so a rerun can't cancel a download.
 _downloads = ThreadPoolExecutor(max_workers=4, thread_name_prefix="mp3")
@@ -123,6 +128,9 @@ input[type=range] { flex: 1; min-width: 0; accent-color: var(--gold); height: 18
   .bar { grid-template-columns: minmax(0, 1fr) auto; gap: 6px; padding-left: 12px; padding-right: 8px; }
   .bar .seekrow, .bar .wide { display: none; }
   .bar .right { display: none; }
+  /* Streamlit Cloud draws "Manage app" (or its badge) over the bottom-right corner. */
+  .ssmw.cloud .bar { padding-bottom: calc(58px + env(safe-area-inset-bottom)); }
+  .ssmw.cloud .full { padding-bottom: calc(64px + env(safe-area-inset-bottom)); }
 }
 """
 
@@ -147,6 +155,7 @@ function engine() {
     audio: new Audio(), queue: [], original: [], index: -1,
     shuffle: false, mode: "next",
     cache: new Map(), missing: new Set(), failed: new Set(), seen: new Set(),
+    retried: new Set(), resumeAt: 0,
     asking: null, askedAt: 0, loaded: null, wantPlay: false,
     tab: "lyrics", open: false, msg: "", send: null, ui: null, unlocked: false,
   };
@@ -171,7 +180,12 @@ function engine() {
     const cur = P.current();
     if (cur && P.loaded !== cur.id && P.cache.has(cur.id)) {
       a.src = P.cache.get(cur.id);
+      a.preload = "auto";
       P.loaded = cur.id;
+      if (P.resumeAt) {
+        const at = P.resumeAt; P.resumeAt = 0;
+        a.addEventListener("loadedmetadata", () => { a.currentTime = at; }, { once: true });
+      }
       if (P.wantPlay) P.start();
     }
     if (cur && P.missing.has(cur.id)) P.msg = "No MP3 available for this song.";
@@ -180,7 +194,7 @@ function engine() {
     for (const t of [cur, ahead >= 0 ? P.queue[ahead] : null]) {
       if (t && !P.cache.has(t.id) && !P.missing.has(t.id) && !P.failed.has(t.id)) {
         // The download runs on the server; check back about once a second until it lands.
-        if (P.asking === t.id && Date.now() - P.askedAt < 1000) return;
+        if (P.asking === t.id && Date.now() - P.askedAt < 700) return;
         P.asking = t.id; P.askedAt = Date.now();
         setTimeout(() => P.send && P.send("need", { id: t.id, at: Date.now() }), 0);
         return;
@@ -196,8 +210,8 @@ function engine() {
   P.go = (i, autoplay = true) => {
     if (i < 0 || i >= P.queue.length) return;
     a.pause();
-    P.index = i; P.loaded = null; P.wantPlay = autoplay; P.msg = "";
-    P.failed.clear();
+    P.index = i; P.loaded = null; P.wantPlay = autoplay; P.msg = ""; P.resumeAt = 0;
+    P.failed.clear(); P.retried.clear();
     P.pump(); P.media(); P.draw();
   };
 
@@ -272,16 +286,9 @@ function engine() {
     if (f.error) { P.failed.add(f.id); }
     else if (f.data === null) { P.missing.add(f.id); }
     else {
-      const raw = atob(f.data), bytes = new Uint8Array(raw.length);
-      for (let i = 0; i < raw.length; i++) bytes[i] = raw.charCodeAt(i);
-      if (!P.cache.has(f.id)) {
-        P.cache.set(f.id, URL.createObjectURL(new Blob([bytes], { type: "audio/mpeg" })));
-      }
-      for (const [id, url] of P.cache) {
-        if (P.cache.size <= 6) break;
-        if (id === f.id || id === P.loaded || id === P.current()?.id) continue;
-        URL.revokeObjectURL(url); P.cache.delete(id);
-      }
+      // Relative to the page, because Streamlit Cloud serves the app from a sub-path.
+      const dir = location.pathname.replace(/[^/]*$/, "");
+      P.cache.set(f.id, location.origin + dir + f.data.replace(/^\/+/, ""));
     }
     if (P.asking === f.id) P.asking = null;
   };
@@ -297,6 +304,15 @@ function engine() {
     set("nexttrack", P.next); set("previoustrack", P.prev);
   };
 
+  // A stream can drop (server restarted, link aged out): fetch it again once, same spot.
+  a.addEventListener("error", () => {
+    const id = P.loaded;
+    if (id === null || id !== P.current()?.id) return;
+    P.cache.delete(id); P.loaded = null;
+    if (P.retried.has(id)) { P.failed.add(id); P.wantPlay = false; }
+    else { P.retried.add(id); P.resumeAt = a.currentTime || 0; }
+    P.pump(); P.draw();
+  });
   a.addEventListener("ended", () => {
     if (P.loaded === null) return;
     if (P.mode === "one") { a.currentTime = 0; P.start(); }
@@ -351,13 +367,14 @@ function markCards(P) {
       if (card.dataset.ssmw !== state) card.dataset.ssmw = state;
     } else if (card.dataset.ssmw) delete card.dataset.ssmw;
     // The card's own play button mirrors the one in the player bar.
-    const icon = [...card.querySelectorAll('button [data-testid="stIconMaterial"]')]
-      .find(e => e.textContent.trim() === "play_arrow");
-    const btn = icon && icon.closest("button");
-    if (!btn) return;
+    // All matches: Streamlit renders a second copy of the button for phones.
     const on = card.dataset.ssmw && P.loaded === t.id && !P.audio.paused;
     const want = on ? "pause" : "play";
-    if (btn.dataset.ssmwBtn !== want) btn.dataset.ssmwBtn = want;
+    card.querySelectorAll('button [data-testid="stIconMaterial"]').forEach(icon => {
+      if (icon.textContent.trim() !== "play_arrow") return;
+      const btn = icon.closest("button");
+      if (btn.dataset.ssmwBtn !== want) btn.dataset.ssmwBtn = want;
+    });
   });
 }
 
@@ -374,7 +391,7 @@ const fmt = s => isFinite(s) ? Math.floor(s / 60) + ":" + String(Math.floor(s % 
 
 function build(P, root) {
   const box = document.createElement("div");
-  box.className = "ssmw";
+  box.className = /\.streamlit\.app$/.test(location.hostname) ? "ssmw cloud" : "ssmw";
   const controls = full => `
     <div class="controls">
       <button data-a="shuffle" class="${full ? "" : "wide"}" aria-label="Shuffle">${svg("shuffle")}</button>
@@ -510,33 +527,45 @@ def _on_need() -> None:
         st.session_state[_WANTED] = int(request["id"])
 
 
+def _publish(song_id: int, data: bytes) -> str:
+    return runtime.get_instance().media_file_mgr.add(data, "audio/mpeg", f"ssmw-audio-{song_id}")
+
+
 def _poll(loader: Loader, song_id: int) -> dict[str, Any] | None:
-    """Start or check the download for song_id. Returns a file once there is one to send."""
+    """Start or check the load for song_id. Returns a reply once there is one to send."""
     jobs = st.session_state.setdefault(_JOBS, {})
     for other in [i for i, j in jobs.items() if i != song_id and j.done()]:
         del jobs[other]
     job = jobs.get(song_id)
     if job is None:
         job = jobs[song_id] = _downloads.submit(loader, song_id)
-    if not job.done():
-        return None
     sent = st.session_state.get(_SENT)
     if sent and sent[0] == song_id and time.monotonic() - sent[1] < _RESEND_AFTER:
         return None
     try:
-        data = job.result()
+        data = job.result(timeout=0.5)  # a song already on disk is answered right away
+    except StillLoading:
+        return None
     except Exception:
         logging.getLogger(__name__).exception("Could not load MP3 for song %s", song_id)
         del jobs[song_id]
         return {"id": song_id, "data": None, "error": True}
-    return {
-        "id": song_id,
-        "data": base64.b64encode(data).decode("ascii") if data else None,
-    }
+    del jobs[song_id]
+    if not data:
+        return {"id": song_id, "data": None}
+    served = st.session_state.setdefault(_SERVED, {})
+    served.pop(song_id, None)
+    served[song_id] = data
+    while len(served) > _KEEP:
+        del served[next(iter(served))]
+    return {"id": song_id, "data": _publish(song_id, data)}
 
 
 @st.fragment
 def _mount(loader: Loader) -> None:
+    # Streamlit drops media files a rerun didn't ask for, so claim ours every time.
+    for song_id, data in st.session_state.get(_SERVED, {}).items():
+        _publish(song_id, data)
     wanted = st.session_state.pop(_WANTED, None)
     file = _poll(loader, wanted) if wanted is not None else None
     _component(
@@ -546,7 +575,7 @@ def _mount(loader: Loader) -> None:
         height=1,
     )
     # Only marked as sent once it got past _component, where a rerun can interrupt.
-    if file and not file.get("error"):
+    if file and file.get("data"):
         st.session_state[_SENT] = (file["id"], time.monotonic())
 
 

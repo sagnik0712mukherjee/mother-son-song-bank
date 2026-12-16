@@ -14,10 +14,11 @@ from views import common as ui
 def _filters(pitch: bool) -> tuple[list[Row], tuple]:
     query = st.text_input("Search", placeholder="Title, lyrics, singer, tag",
                           icon=":material/search:", label_visibility="collapsed")
+    voices = st.pills("Voice", songs.VOICES, selection_mode="multi")
     all_tags = [t for t in tags.list_tags() if t["song_count"]]
     names = {t["id"]: t["name"] for t in all_tags}
-    selected = st.pills("Tags", list(names), format_func=names.get,
-                        selection_mode="multi", label_visibility="collapsed") if names else []
+    selected = st.pills("Mood and style", list(names), format_func=names.get,
+                        selection_mode="multi") if names else []
     match_all = False
     if len(selected) > 1:
         mode = st.segmented_control("Match", ["Any tag", "All tags"], default="Any tag",
@@ -44,8 +45,12 @@ def _filters(pitch: bool) -> tuple[list[Row], tuple]:
     rows = songs.list_songs(query=query, tag_ids=selected, match_all_tags=match_all,
                             statuses=statuses, musical_key=key,
                             singer=singer.strip() or None, pitch_mode=pitch,
-                            tempo_min=tempo_min, tempo_max=tempo_max)
-    return rows, (query, tuple(selected), match_all, tuple(statuses), key, singer, tempo_min, tempo_max, pitch)
+                            tempo_min=tempo_min, tempo_max=tempo_max, voices=voices)
+    return rows, (query, tuple(voices), tuple(selected), match_all, tuple(statuses), key, singer, tempo_min, tempo_max, pitch)
+
+
+def _set_voice(song_id: int, key: str) -> None:
+    songs.update_song(song_id, {"vocal_type": st.session_state[key]})
 
 
 def _song_card(row: Row, rows: list[Row], pitch: bool) -> None:
@@ -86,6 +91,8 @@ def _song_card(row: Row, rows: list[Row], pitch: bool) -> None:
                 if row["status"] != "DROPPED":
                     if st.button("Share and feedback", icon=":material/share:", key=f"share_{sid}"):
                         ui.share_dialog(song_id=sid)
+                st.pills("Voice", songs.VOICES, default=row["vocal_type"], key=f"voice_{sid}",
+                         on_change=_set_voice, args=(sid, f"voice_{sid}"))
                 st.button("Edit song", icon=":material/edit:", key=f"edit_{sid}",
                           on_click=ui.edit_song, args=(sid,))
             if row["status"] != "DROPPED":
