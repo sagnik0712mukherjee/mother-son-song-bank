@@ -11,6 +11,25 @@ from db.connection import Row
 from views import common as ui
 
 
+# Streamlit only sends a text box's value on Enter. Typing keeps waiting for that,
+# but emptying a box sends it straight away, so the full list comes back.
+_RESET_ON_CLEAR = """<script>
+if (!window.__ssmwClear) {
+  window.__ssmwClear = true;
+  const boxes = 'input[placeholder="Title, lyrics, singer, tag"], input[placeholder="Any singer"]';
+  document.addEventListener("input", e => {
+    const el = e.target;
+    if (!el.matches || !el.matches(boxes) || el.value) return;
+    setTimeout(() => {
+      if (el.value || !el.isConnected) return;
+      el.dispatchEvent(new KeyboardEvent("keydown",
+        { key: "Enter", code: "Enter", keyCode: 13, which: 13, bubbles: true }));
+    }, 350);
+  }, true);
+}
+</script>"""
+
+
 def _filters(pitch: bool) -> tuple[list[Row], tuple]:
     query = st.text_input("Search", placeholder="Title, lyrics, singer, tag",
                           icon=":material/search:", label_visibility="collapsed")
@@ -103,6 +122,7 @@ def _song_card(row: Row, rows: list[Row], pitch: bool) -> None:
 
 def render() -> None:
     st.header("Library")
+    st.html(_RESET_ON_CLEAR, unsafe_allow_javascript=True)
     pitch = st.session_state.get("pitch_mode", False)
 
     rows, filters = _filters(pitch)

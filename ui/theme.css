@@ -116,3 +116,10 @@ section[data-testid="stSidebar"] [data-testid="stImage"] { margin-top: -1.5rem; 
 button[kind="primary"]:disabled {
     background: #2A2710 !important; border-color: #2A2710 !important; color: #8A7C2E !important;
 }
+
+/* Picked tags sit on yellow, so their text and x are black */
+[data-testid="stMultiSelect"] [data-tag],
+[data-testid="stMultiSelect"] [data-tag] * {
+    color: #000000 !important;
+    -webkit-text-fill-color: #000000 !important;
+}
