@@ -131,6 +131,42 @@ def paginate(rows: Sequence[Any], key: str, reset_on: Any = None) -> tuple[Seque
     return rows[start:start + PER_PAGE], start
 
 
+_PAGER_CSS = """<style>
+[class*="st-key-pager_"] {
+  width: fit-content !important; max-width: 100%; margin: 10px auto 4px;
+  flex-direction: row !important; flex-wrap: nowrap !important; gap: 4px !important;
+  padding: 6px; border-radius: 999px; background: #0E0E0E; border: 1px solid #262626;
+}
+[class*="st-key-pager_"] > div { width: auto !important; min-width: 0 !important; flex: 0 0 auto !important; }
+[class*="st-key-pager_"] button {
+  min-width: 38px !important; width: auto !important; height: 38px !important; min-height: 38px !important;
+  padding: 0 8px !important; border-radius: 999px !important; border: none !important;
+  box-shadow: none !important; transition: background .15s, color .15s;
+}
+[class*="st-key-pager_"] button[kind="secondary"] { background: transparent !important; color: #D4D4D4 !important; }
+[class*="st-key-pager_"] button[kind="secondary"]:hover:not(:disabled) { background: #2A2710 !important; color: #F5D84A !important; }
+[class*="st-key-pager_"] button[kind="primary"] { background: #F5D84A !important; color: #000 !important; }
+[class*="st-key-pager_"] button[kind="primary"] p { color: #000 !important; font-weight: 600; }
+[class*="st-key-pager_"] button:disabled { opacity: .3; }
+@media (max-width: 640px) {
+  [class*="st-key-pager_"] { gap: 1px !important; padding: 4px; }
+  [class*="st-key-pager_"] button { min-width: 34px !important; padding: 0 4px !important; }
+  [class*="st-key-pager_"] [class*="_prev"] button p, [class*="st-key-pager_"] [class*="_next"] button p { display: none; }
+}
+</style>"""
+
+
+def _page_slots(page: int, pages: int) -> list[int | None]:
+    """Page indexes to show, with None for a gap. Never more than 7 slots."""
+    if pages <= 7:
+        return list(range(pages))
+    if page <= 3:
+        return [0, 1, 2, 3, 4, None, pages - 1]
+    if page >= pages - 4:
+        return [0, None, *range(pages - 5, pages)]
+    return [0, None, page - 1, page, page + 1, None, pages - 1]
+
+
 def pager(total: int, key: str) -> None:
     if nonce := st.session_state.pop("_scroll_up", None):
         st.html(f"""<script>/* {nonce} */
@@ -142,11 +178,19 @@ def pager(total: int, key: str) -> None:
         return
     state_key = f"page_of_{key}"
     page = st.session_state.get(state_key, 0)
-    with st.container(horizontal=True, horizontal_alignment="center", vertical_alignment="center"):
-        st.button("", icon=":material/chevron_left:", key=f"{key}_prev", help="Previous page",
+    st.html(_PAGER_CSS)
+    with st.container(horizontal=True, horizontal_alignment="center", vertical_alignment="center",
+                      key=f"pager_{key}"):
+        st.button("Prev", icon=":material/chevron_left:", key=f"{key}_prev",
                   disabled=page == 0, on_click=_turn_page, args=(state_key, page - 1))
-        st.markdown(f"Page {page + 1} of {pages}", width="content")
-        st.button("", icon=":material/chevron_right:", key=f"{key}_next", help="Next page",
+        for i, slot in enumerate(_page_slots(page, pages)):
+            if slot is None:
+                st.button("…", key=f"{key}_gap_{i}", disabled=True)
+            else:
+                st.button(str(slot + 1), key=f"{key}_num_{slot}",
+                          type="primary" if slot == page else "secondary",
+                          on_click=_turn_page, args=(state_key, slot))
+        st.button("Next", icon=":material/chevron_right:", icon_position="right", key=f"{key}_next",
                   disabled=page >= pages - 1, on_click=_turn_page, args=(state_key, page + 1))
 
 
