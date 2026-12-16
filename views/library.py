@@ -14,7 +14,8 @@ from views import common as ui
 def _filters(pitch: bool) -> tuple[list[Row], tuple]:
     query = st.text_input("Search", placeholder="Title, lyrics, singer, tag",
                           icon=":material/search:", label_visibility="collapsed")
-    voices = st.pills("Voice", songs.VOICES, selection_mode="multi")
+    voice = st.pills("Voice", songs.VOICES)
+    voices = [voice] if voice else []
     all_tags = [t for t in tags.list_tags() if t["song_count"]]
     names = {t["id"]: t["name"] for t in all_tags}
     selected = st.pills("Mood and style", list(names), format_func=names.get,

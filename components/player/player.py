@@ -126,11 +126,25 @@ input[type=range] { flex: 1; min-width: 0; accent-color: var(--gold); height: 18
 .msg { color: var(--gold); font-size: 12px; text-align: center; min-height: 16px; }
 @media (max-width: 700px) {
   .bar { grid-template-columns: minmax(0, 1fr) auto; gap: 6px; padding-left: 12px; padding-right: 8px; }
-  .bar .seekrow, .bar .wide { display: none; }
-  .bar .right { display: none; }
+  .bar .wide, .bar .right { display: none; }
+  /* Title and buttons on the first row, seek bar across the second */
+  .bar > div:not(.meta):not(.right) { display: contents; }
+  .bar .meta { grid-column: 1; grid-row: 1; }
+  .bar .controls { grid-column: 2; grid-row: 1; }
+  .bar .seekrow { grid-column: 1 / -1; grid-row: 2; padding-right: 4px; }
+  .bar .seekrow input { height: 30px; }
   /* Streamlit Cloud draws "Manage app" (or its badge) over the bottom-right corner. */
   .ssmw.cloud .bar { padding-bottom: calc(58px + env(safe-area-inset-bottom)); }
   .ssmw.cloud .full { padding-bottom: calc(64px + env(safe-area-inset-bottom)); }
+}
+@media (min-width: 701px) {
+  .ssmw.cloud .full { padding-bottom: calc(56px + env(safe-area-inset-bottom)); }
+}
+@media (min-width: 701px) and (max-width: 1100px) {
+  .ssmw.cloud .bar { padding-bottom: calc(54px + env(safe-area-inset-bottom)); }
+}
+@media (min-width: 1101px) {
+  .ssmw.cloud .bar .right { padding-right: 175px; }
 }
 """
 
@@ -350,6 +364,7 @@ const CARD_CSS = `
     color: #000000; }
   body:has([data-ssmw-btn="pause"]:hover) [data-testid="stTooltipContent"] { display: none !important; }
   @media (max-width: 700px) {
+    [data-testid="stMainBlockContainer"] { padding-bottom: 13rem !important; }
     [class*="st-key-songcard_"][data-ssmw]::after { top: -11px; right: 18px; }
   }`;
 
@@ -443,6 +458,10 @@ function build(P, root) {
     if (t.dataset.a === "volume") P.audio.volume = t.value / 100;
   });
 
+  let scrubbing = false;
+  box.addEventListener("pointerdown", e => { if (e.target.dataset?.a === "seek") scrubbing = true; });
+  for (const e of ["pointerup", "pointercancel", "touchend", "touchcancel"])
+    window.addEventListener(e, () => { scrubbing = false; }, true);
   const q = s => box.querySelectorAll(s);
   const body = box.querySelector(".body");
   let bodyKey = "";
@@ -462,7 +481,7 @@ function build(P, root) {
     q('[data-f=msg]').forEach(n => n.textContent = status);
     q('[data-f=now]').forEach(n => n.textContent = fmt(live ? a.currentTime : 0));
     q('[data-f=len]').forEach(n => n.textContent = fmt(live ? a.duration : 0));
-    q('[data-a=seek]').forEach(n => n.value = live && a.duration ? a.currentTime / a.duration * 1000 : 0);
+    if (!scrubbing) q('[data-a=seek]').forEach(n => n.value = live && a.duration ? a.currentTime / a.duration * 1000 : 0);
     const icon = live && !a.paused ? "pause" : "play";
     q('[data-a=toggle]').forEach(n => { if (n.dataset.icon !== icon) { n.dataset.icon = icon; n.innerHTML = svg(icon); } });
     const rep = P.mode === "one" ? "one" : "repeat";
