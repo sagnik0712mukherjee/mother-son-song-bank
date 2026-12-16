@@ -307,6 +307,8 @@ function engine() {
     a.addEventListener(e, () => P.draw());
   setInterval(() => { if (P.current()) { P.pump(); P.draw(); } }, 500);
   setInterval(() => markCards(P), 250);
+  for (const e of ["play", "pause"]) a.addEventListener(e, () => markCards(P));
+  document.addEventListener("click", e => cardClick(P, e), true);
 
   P.draw = () => P.ui && P.ui();
   return P;
@@ -326,6 +328,11 @@ const CARD_CSS = `
     background: #F5D84A; color: #000000; }
   [class*="st-key-songcard_"][data-ssmw="paused"]::after { content: "PAUSED";
     background: #000000; color: #F5D84A; box-shadow: inset 0 0 0 1px #F5D84A; }
+  [data-ssmw-btn="pause"] [data-testid="stIconMaterial"] { position: relative; color: transparent !important; }
+  [data-ssmw-btn="pause"] [data-testid="stIconMaterial"]::after { content: "pause";
+    position: absolute; inset: 0; display: flex; align-items: center; justify-content: center;
+    color: #000000; }
+  body:has([data-ssmw-btn="pause"]:hover) [data-testid="stTooltipContent"] { display: none !important; }
   @media (max-width: 700px) {
     [class*="st-key-songcard_"][data-ssmw]::after { top: -11px; right: 18px; }
   }`;
@@ -343,7 +350,24 @@ function markCards(P) {
     if (t && m && +m[1] === t.id) {
       if (card.dataset.ssmw !== state) card.dataset.ssmw = state;
     } else if (card.dataset.ssmw) delete card.dataset.ssmw;
+    // The card's own play button mirrors the one in the player bar.
+    const icon = [...card.querySelectorAll('button [data-testid="stIconMaterial"]')]
+      .find(e => e.textContent.trim() === "play_arrow");
+    const btn = icon && icon.closest("button");
+    if (!btn) return;
+    const on = card.dataset.ssmw && P.loaded === t.id && !P.audio.paused;
+    const want = on ? "pause" : "play";
+    if (btn.dataset.ssmwBtn !== want) btn.dataset.ssmwBtn = want;
   });
+}
+
+// On the current song's card, the button pauses and resumes instead of starting over.
+function cardClick(P, e) {
+  const btn = e.target.closest && e.target.closest("button[data-ssmw-btn]");
+  if (!btn || btn.disabled || !btn.closest("[data-ssmw]") || !P.current()) return;
+  e.preventDefault(); e.stopPropagation();
+  P.toggle();
+  markCards(P);
 }
 
 const fmt = s => isFinite(s) ? Math.floor(s / 60) + ":" + String(Math.floor(s % 60)).padStart(2, "0") : "0:00";
