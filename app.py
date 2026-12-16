@@ -19,7 +19,9 @@ from views import (  # noqa: E402
     client,
     common,
     library,
-    released, setlists,
+    favs,
+    released,
+    setlists,
     settings,
     song_form,
 )
@@ -30,6 +32,7 @@ PAGES = {
     "released": ("Released", "Released", ":material/album:", released),
     "song_form": ("Add song", "Add", ":material/add_circle:", song_form),
     "setlists": ("Setlists", "Setlists", ":material/queue_music:", setlists),
+    "favs": ("My Favs", "Favs", ":material/favorite:", favs),
     "settings": ("Settings", "Settings", ":material/settings:", settings),
 }
 LOGO = common.LOGO

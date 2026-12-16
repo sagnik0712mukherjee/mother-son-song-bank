@@ -7,6 +7,7 @@ Built with Python, Streamlit and Neon (Postgres).
 ## What it does
 
 - **Catalogue** songs with audio, lyrics, credits, key, tempo, time signature, voice (male, female or duet), tags and status
+- **My Favs**, a personal playlist that fills itself with every song you like
 - **Find** songs by searching, filtering and sorting
 - **Play** songs on laptop or phone, with a queue, shuffle and autoplay
 - **Track** each song from WIP through to Released, including release credits and streaming-platform links
