@@ -351,7 +351,7 @@ const CARD_CSS = `
   [class*="st-key-songcard_"][data-ssmw] { position: relative;
     border-color: #F5D84A !important; background: rgba(245, 216, 74, .05);
     box-shadow: 0 0 0 2px #F5D84A, 0 0 22px rgba(245, 216, 74, .18); }
-  [class*="st-key-songcard_"][data-ssmw]::after { position: absolute; top: -20px; right: 16px;
+  [class*="st-key-songcard_"][data-ssmw]::after { position: absolute; top: -16px; right: 16px;
     font-size: 10px; font-weight: 600; letter-spacing: .14em; line-height: 1;
     padding: 6px 11px; border-radius: 999px; pointer-events: none; z-index: 2; }
   [class*="st-key-songcard_"][data-ssmw="playing"]::after { content: "NOW PLAYING";
