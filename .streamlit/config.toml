@@ -1,0 +1,31 @@
+[theme]
+base = "dark"
+primaryColor = "#F5D84A"
+backgroundColor = "#000000"
+secondaryBackgroundColor = "#141414"
+textColor = "#FFFFFF"
+borderColor = "#262626"
+linkColor = "#F5D84A"
+baseRadius = "large"
+buttonRadius = "full"
+font = "sans-serif"
+headingFont = "serif"
+showWidgetBorder = true
+
+[theme.sidebar]
+backgroundColor = "#050505"
+secondaryBackgroundColor = "#1F1C08"
+
+[server]
+maxUploadSize = 30
+
+[client]
+toolbarMode = "minimal"
+showErrorDetails = "none"
+
+[browser]
+gatherUsageStats = false
+
+[runner]
+# A click waits for a running save to finish instead of starting in parallel
+fastReruns = false

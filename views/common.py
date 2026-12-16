@@ -1,0 +1,230 @@
+"""Small pieces shared by all the views: navigation, badges, dialogs."""
+
+from collections.abc import Callable, Sequence
+from concurrent.futures import ThreadPoolExecutor
+from datetime import date, datetime, timedelta, timezone
+from html import escape
+from pathlib import Path
+from typing import Any
+from urllib.parse import quote
+
+import streamlit as st
+
+from components.player import player
+from core import auth
+from db import setlists as setlists_db
+from db import shares, songs
+from db.connection import Row
+from db.songs import STATUSES
+
+LOGO = Path(__file__).resolve().parents[1] / "assets" / "logo.png"
+
+
+def go(page: str, **state: Any) -> None:
+    """Switch screens. Use as an on_click callback."""
+    st.session_state.page = page
+    st.session_state.update(state)
+
+
+def edit_song(song_id: int | None) -> None:
+    st.session_state.form_nonce = st.session_state.get("form_nonce", 0) + 1
+    go("song_form", editing=song_id, return_to=st.session_state.get("page", "library"))
+
+
+def flash(message: str) -> None:
+    st.session_state.flash = message
+
+
+def show_flash() -> None:
+    if message := st.session_state.pop("flash", None):
+        st.toast(message)
+
+
+def badge(status: str) -> str:
+    s = STATUSES[status]
+    return (
+        f'<span style="background:{s.color}22;color:{s.color};border:1px solid {s.color}66;'
+        f'border-radius:999px;padding:2px 10px;font-size:12px;white-space:nowrap">'
+        f"{escape(s.label)}</span>"
+    )
+
+
+def chips(items: Sequence[Any]) -> str:
+    return "".join(
+        '<span style="display:inline-block;background:#1F1C08;color:#FFFFFF;border-radius:999px;'
+        f'padding:2px 10px;margin:4px 4px 0 0;font-size:12px">{escape(str(x))}</span>'
+        for x in items
+        if x
+    )
+
+
+def duration(seconds: float | None) -> str:
+    if not seconds:
+        return ""
+    return f"{int(seconds) // 60}:{int(seconds) % 60:02d}"
+
+
+# One worker, so quick like/unlike taps are saved in the order they were made.
+_reaction_writes = ThreadPoolExecutor(max_workers=1, thread_name_prefix="reaction")
+
+
+def _react(key: tuple, value: int, write: Callable[[int], Any]) -> None:
+    st.session_state._reactions[key] = (value, _reaction_writes.submit(write, value))
+
+
+@st.fragment
+def reaction_buttons(prefix: str, scope: str, song_id: int, saved: int,
+                     write: Callable[[int], Any]) -> None:
+    """Like and dislike. They change on screen at once and save in the background,
+    and a tap only reruns these two buttons, not the page."""
+    pending = st.session_state.setdefault("_reactions", {})
+    key = (scope, song_id)
+    value, job = pending.get(key, (saved, None))
+    if job is not None and job.done():
+        if job.exception() is not None:
+            pending.pop(key)
+            value = saved
+            st.toast("Couldn't save that. Check your internet and try again.")
+        elif value == saved:
+            pending.pop(key)
+    with st.container(horizontal=True, width="content"):
+        for name, icon, mine in (("like", "thumb_up", 1), ("dislike", "thumb_down", -1)):
+            st.button("", icon=f":material/{icon}:", key=f"{prefix}{name}_{song_id}",
+                      help=name.capitalize(), type="primary" if value == mine else "secondary",
+                      on_click=_react, args=(key, 0 if value == mine else mine, write))
+
+
+def play_rows(rows: Sequence[Row], song_id: int | None = None, shuffle: bool = False) -> None:
+    """Queue every row that has an MP3, starting at song_id if given."""
+    playable = [r for r in rows if r["has_audio"]]
+    start = next((i for i, r in enumerate(playable) if r["id"] == song_id), 0)
+    player.play([player.track(r) for r in playable], start=start, shuffle=shuffle)
+
+
+def play_all_buttons(rows: Sequence[Row], key: str) -> None:
+    empty = not any(r["has_audio"] for r in rows)
+    with st.container(horizontal=True):
+        if st.button("Play all", icon=":material/play_arrow:", type="primary",
+                     disabled=empty, key=f"{key}_play_all"):
+            play_rows(rows)
+        if st.button("Shuffle", icon=":material/shuffle:", disabled=empty, key=f"{key}_shuffle"):
+            play_rows(rows, shuffle=True)
+
+
+_RELEASE_FIELDS = [
+    ("Music arranger", "music_arranger"),
+    ("Recording engineer", "recording_engineer"),
+    ("Mix and master engineer", "mix_master_engineer"),
+    ("Music label", "music_label"),
+    ("Production house", "production_house"),
+]
+
+
+@st.dialog("Release details")
+def release_dialog(song_id: int) -> None:
+    song = songs.get_song(song_id)
+    if song is None:
+        st.warning("That song no longer exists.")
+        return
+    st.caption(song["title"])
+    with st.form(f"release_{song_id}", border=False, enter_to_submit=False):
+        fields: dict[str, Any] = {
+            field: st.text_input(label, value=song[field] or "", key=f"rel_{song_id}_{field}")
+            for label, field in _RELEASE_FIELDS
+        }
+        fields["release_date"] = st.date_input(
+            "Release date", value=song["release_date"], min_value=date(1950, 1, 1),
+            max_value=date(2100, 12, 31), format="DD/MM/YYYY", key=f"rel_{song_id}_date")
+        fields["release_note"] = st.text_area(
+            "Release note", value=song["release_note"] or "", key=f"rel_{song_id}_note")
+        if st.form_submit_button("Save release details", type="primary"):
+            songs.update_song(song_id, fields)
+            flash("Release details saved")
+            st.rerun()
+
+
+@st.dialog("Enter passcode")
+def exit_pitch_dialog() -> None:
+    with st.form("exit_pitch", border=False):
+        entered = st.text_input("Passcode", type="password")
+        if st.form_submit_button("Unlock", type="primary"):
+            if auth.check_passcode(entered):
+                st.session_state.pitch_mode = False
+                st.rerun()
+            st.error("Wrong passcode.")
+
+
+@st.dialog("Add to setlist")
+def add_to_setlist_dialog(song_id: int) -> None:
+    existing = setlists_db.list_setlists()
+    names = {s["id"]: s["name"] for s in existing}
+    chosen = st.selectbox("Setlist", list(names), format_func=names.get,
+                          index=None, placeholder="Pick a setlist")
+    new_name = st.text_input("Or create a new one", placeholder="Client name")
+    if st.button("Add", type="primary"):
+        if new_name.strip():
+            chosen = setlists_db.create_setlist(new_name)
+        if chosen is None:
+            st.error("Pick a setlist or type a new name.")
+            return
+        setlists_db.add_songs(chosen, [song_id])
+        flash("Added to setlist")
+        st.rerun()
+
+
+def links_and_feedback(*, setlist_id: int | None = None, song_id: int | None = None) -> None:
+    target = {"setlist_id": setlist_id} if setlist_id is not None else {"song_id": song_id}
+    links = shares.list_links(**target)
+    st.markdown("**Links you've sent**")
+    if not links:
+        st.caption("No links yet.")
+    for link in links:
+        with st.container(border=True):
+            state = "Live" if link["is_live"] else ("Turned off" if link["revoked_at"] else "Expired")
+            expiry = f", expires {link['expires_at']:%d %b %Y}" if link["expires_at"] else ""
+            st.text(f"{link['client_name']}  ({state}{expiry})")
+            if link["is_live"]:
+                url = shares.link_url(link["token"])
+                st.code(url, language=None, wrap_lines=True)
+                with st.container(horizontal=True):
+                    st.link_button("WhatsApp", "https://wa.me/?text=" + quote(url, safe=""))
+                    st.button("Turn off", key=f"revoke_{link['id']}",
+                              on_click=shares.revoke_link, args=(link["id"],))
+            elif link["revoked_at"]:
+                st.button("Turn back on", key=f"restore_{link['id']}",
+                          on_click=shares.restore_link, args=(link["id"],))
+
+    st.markdown("**Client feedback**")
+    items = shares.feedback(**target)
+    if not items:
+        st.caption("No likes, dislikes or comments yet.")
+    for f in items:
+        with st.container(border=True):
+            if f["reaction"] == 1:
+                what = "Liked"
+            elif f["reaction"] == -1:
+                what = "Disliked"
+            else:
+                what = "Commented"
+            st.text(f"{f['client_name']}  |  {f['title']}  |  {what}")
+            if f["body"]:
+                st.text(f["body"])
+            st.caption(f"{f['at'].astimezone(timezone(timedelta(hours=5, minutes=30))):%d %b, %I:%M %p}")
+
+
+@st.dialog("Share with a client")
+def share_dialog(*, setlist_id: int | None = None, song_id: int | None = None) -> None:
+    client = st.text_input("Client name", placeholder="T-Series")
+    show_lyrics = st.toggle("Let them see lyrics")
+    days = st.selectbox("Link expires", [None, 7, 30, 90],
+                        format_func=lambda d: "Never" if d is None else f"In {d} days")
+    if st.button("Create link", type="primary"):
+        try:
+            expires = datetime.now(timezone.utc) + timedelta(days=days) if days else None
+            shares.create_link(client, setlist_id=setlist_id, song_id=song_id,
+                               show_lyrics=show_lyrics, expires_at=expires)
+        except ValueError as exc:
+            st.error(str(exc))
+    if song_id is not None:
+        st.divider()
+        links_and_feedback(song_id=song_id)

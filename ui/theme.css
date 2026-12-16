@@ -1,0 +1,113 @@
+/* Swastika & Sagnik's Music World */
+
+header[data-testid="stHeader"], [data-testid="stDecoration"], footer { display: none; }
+
+.stApp {
+    background:
+        url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='260' height='260' fill='%23F5D84A' fill-opacity='0.075' font-family='sans-serif'%3E%3Ctext x='28' y='52' font-size='20' transform='rotate(-14 28 52)'%3E%E2%99%AA%3C/text%3E%3Ctext x='176' y='96' font-size='24' transform='rotate(12 176 96)'%3E%E2%99%AB%3C/text%3E%3Ctext x='82' y='178' font-size='17' transform='rotate(8 82 178)'%3E%E2%99%A9%3C/text%3E%3Ctext x='212' y='232' font-size='19' transform='rotate(-10 212 232)'%3E%E2%99%AC%3C/text%3E%3C/svg%3E") fixed,
+        radial-gradient(1100px 420px at 50% -160px, #161303 0%, #000000 70%) fixed #000000;
+}
+
+/* Room for the player bar */
+[data-testid="stMainBlockContainer"] {
+    max-width: 860px;
+    padding-top: 2.5rem;
+    padding-bottom: 9rem;
+}
+
+h1, h2, h3 { letter-spacing: 0.005em; }
+
+/* Song and setlist cards */
+[data-testid="stMain"] [data-testid="stLayoutWrapper"] > [data-testid="stVerticalBlock"][class*="st-emotion"] {
+    transition: border-color .2s ease;
+}
+
+button[kind="primary"], button[kind="primaryFormSubmit"] { color: #000000 !important; }
+
+[data-testid="stTextInputRootElement"] { border-radius: 999px; }
+
+/* Laptop: fixed sidebar */
+section[data-testid="stSidebar"] { border-right: 1px solid #262626; z-index: 999980 !important; }
+[data-testid="stSidebarCollapseButton"] { display: none; }
+/* Folding sections ease open instead of snapping */
+[data-testid="stExpander"] details[open] > :not(summary) { animation: unfold .45s ease both; }
+@keyframes unfold { from { opacity: 0; transform: translateY(-6px); } to { opacity: 1; transform: none; } }
+@media (prefers-reduced-motion: reduce) {
+    [data-testid="stExpander"] details[open] > :not(summary) { animation: none; }
+}
+
+section[data-testid="stSidebar"] [data-testid="stImage"] { margin-top: -1.5rem; }
+
+.brand {
+    font-family: Georgia, 'Times New Roman', serif;
+    color: #F5D84A;
+    font-size: 25px;
+    line-height: 1.25;
+    margin: 0 0 4px;
+}
+.brand small {
+    display: block;
+    color: #A3A3A3;
+    font-size: 12px;
+    letter-spacing: .14em;
+    text-transform: uppercase;
+    margin-top: 8px;
+}
+.st-key-nav_desktop button {
+    justify-content: flex-start;
+    border-color: transparent;
+    background: transparent;
+}
+.st-key-nav_desktop button > div { justify-content: flex-start; }
+.st-key-nav_desktop button:hover { background: #141204; }
+.st-key-nav_desktop button[kind="primary"] {
+    background: #1F1C08;
+    border-color: transparent;
+    color: #F5D84A !important;
+}
+
+/* Phone: tabs across the top */
+.st-key-nav_phone { display: none !important; }
+
+@media (max-width: 768px) {
+    section[data-testid="stSidebar"] { display: none !important; }
+
+    [data-testid="stMainBlockContainer"] {
+        padding: calc(76px + env(safe-area-inset-top)) 1rem 7.5rem;
+    }
+    .st-key-nav_phone {
+        display: flex !important;
+        flex-direction: row !important;
+        flex-wrap: nowrap !important;
+        justify-content: space-around !important;
+        gap: 0 !important;
+        position: fixed;
+        top: 0; left: 0; right: 0;
+        width: 100% !important;
+        z-index: 999980;
+        background: #050505;
+        border-bottom: 1px solid #262626;
+        padding: calc(8px + env(safe-area-inset-top)) 6px 8px;
+    }
+    .st-key-nav_phone > * { flex: 1 1 0 !important; width: auto !important; min-width: 0 !important; }
+    .st-key-nav_phone button {
+        width: 100%;
+        min-height: 46px;
+        padding: 4px 0;
+        border-color: transparent;
+        background: transparent;
+    }
+    .st-key-nav_phone button p { font-size: 11px; }
+    .st-key-nav_phone button > div,
+    .st-key-nav_phone button > div > span { flex-direction: column; gap: 2px; }
+    .st-key-nav_phone button[kind="primary"] {
+        background: #1F1C08;
+        color: #F5D84A !important;
+    }
+
+    /* Stops iOS Safari zooming in when you tap a text box */
+    input, textarea { font-size: 16px !important; }
+}
+
+/* Don't grey the page out while Streamlit is working */
+[data-stale="true"], .stApp [data-stale="true"] { opacity: 1 !important; transition: none !important; }

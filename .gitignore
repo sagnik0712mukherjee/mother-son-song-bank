@@ -1,0 +1,15 @@
+.streamlit/secrets.toml
+.env
+.env.*
+
+__pycache__/
+*.pyc
+.venv/
+venv/
+
+.DS_Store
+.vscode/
+
+*.mp3
+*.numbers
+backups/

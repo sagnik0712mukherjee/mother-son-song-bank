@@ -1,0 +1,89 @@
+"""The home screen: search, filter and play the whole catalogue."""
+
+from functools import partial
+
+import streamlit as st
+
+from components.player import player
+from db import songs, tags
+from db.connection import Row
+from views import common as ui
+
+
+def _filters(pitch: bool) -> list[Row]:
+    query = st.text_input("Search", placeholder="Title, lyrics, singer, tag",
+                          icon=":material/search:", label_visibility="collapsed")
+    all_tags = [t for t in tags.list_tags() if t["song_count"]]
+    names = {t["id"]: t["name"] for t in all_tags}
+    selected = st.pills("Tags", list(names), format_func=names.get,
+                        selection_mode="multi", label_visibility="collapsed") if names else []
+    match_all = False
+    if len(selected) > 1:
+        mode = st.segmented_control("Match", ["Any tag", "All tags"], default="Any tag",
+                                    label_visibility="collapsed")
+        match_all = mode == "All tags"
+
+    with st.expander("More filters", icon=":material/tune:"):
+        statuses = []
+        if not pitch:
+            statuses = st.multiselect("Status", list(songs.STATUSES),
+                                      format_func=lambda s: songs.STATUSES[s].label)
+        key = st.selectbox("Key", songs.used_keys(), index=None, placeholder="Any key")
+        singer = st.text_input("Singer", placeholder="Any singer")
+
+    return songs.list_songs(query=query, tag_ids=selected, match_all_tags=match_all,
+                            statuses=statuses, musical_key=key,
+                            singer=singer.strip() or None, pitch_mode=pitch)
+
+
+def _song_card(row: Row, rows: list[Row], pitch: bool) -> None:
+    sid = row["id"]
+    with st.container(border=True):
+        vocals = f"Vocals: {row['singers']}" if row["singers"] else None
+        line = " · ".join(x for x in (vocals, ui.duration(row["duration_sec"])) if x)
+        if not row["has_audio"]:
+            line = " · ".join(x for x in (line, "No MP3 yet") if x)
+        head = f'<span style="font-size:16px">{ui.escape(row["title"])}</span>'
+        if not pitch:
+            head += " &nbsp;" + ui.badge(row["status"])
+        st.html(f'{head}<div style="font-size:12px;color:#A3A3A3;margin-top:4px">'
+                f'{ui.escape(line)}</div>{ui.chips(row["tags"])}')
+
+        with st.container(horizontal=True, vertical_alignment="center"):
+            if st.button("", icon=":material/play_arrow:", type="primary", key=f"play_{sid}",
+                         disabled=not row["has_audio"], help="Play"):
+                ui.play_rows(rows, sid)
+            if pitch:
+                return
+            ui.reaction_buttons("", "owner", sid, row["my_reaction"],
+                                partial(songs.set_my_reaction, sid))
+            with st.popover("", icon=":material/more_horiz:"):
+                if row["has_audio"]:
+                    if st.button("Play next", icon=":material/playlist_play:", key=f"next_{sid}"):
+                        player.play_next(player.track(row))
+                    if st.button("Add to queue", icon=":material/queue_music:", key=f"queue_{sid}"):
+                        player.add_to_queue(player.track(row))
+                if st.button("Add to setlist", icon=":material/playlist_add:", key=f"setlist_{sid}"):
+                    ui.add_to_setlist_dialog(sid)
+                if row["status"] != "DROPPED":
+                    if st.button("Share and feedback", icon=":material/share:", key=f"share_{sid}"):
+                        ui.share_dialog(song_id=sid)
+                st.button("Edit song", icon=":material/edit:", key=f"edit_{sid}",
+                          on_click=ui.edit_song, args=(sid,))
+            if row["status"] != "DROPPED":
+                if st.button("Release details", icon=":material/album:", key=f"release_{sid}"):
+                    ui.release_dialog(sid)
+
+
+def render() -> None:
+    st.header("Library")
+    pitch = st.session_state.get("pitch_mode", False)
+
+    rows = _filters(pitch)
+    if not rows:
+        st.caption("No songs match.")
+        return
+    st.caption(f"{len(rows)} song{'s' if len(rows) != 1 else ''}")
+    ui.play_all_buttons(rows, "library")
+    for row in rows:
+        _song_card(row, rows, pitch)
