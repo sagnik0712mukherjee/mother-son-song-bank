@@ -38,7 +38,7 @@ EDITABLE_FIELDS = (
 )
 
 VOICES = ("Male", "Female", "Duet")
-TIME_SIGNATURES = ("2/4", "3/4", "4/4", "5/4", "6/8", "7/4", "7/8", "9/8", "12/8")
+TIME_SIGNATURES = ("3/4", "4/4", "6/8", "7/8")
 
 @st.cache_resource(show_spinner=False)
 def ensure_columns() -> None:
