@@ -11,7 +11,7 @@ from db.connection import Row
 from views import common as ui
 
 
-def _filters(pitch: bool) -> list[Row]:
+def _filters(pitch: bool) -> tuple[list[Row], tuple]:
     query = st.text_input("Search", placeholder="Title, lyrics, singer, tag",
                           icon=":material/search:", label_visibility="collapsed")
     all_tags = [t for t in tags.list_tags() if t["song_count"]]
@@ -32,9 +32,10 @@ def _filters(pitch: bool) -> list[Row]:
         key = st.selectbox("Key", songs.used_keys(), index=None, placeholder="Any key")
         singer = st.text_input("Singer", placeholder="Any singer")
 
-    return songs.list_songs(query=query, tag_ids=selected, match_all_tags=match_all,
+    rows = songs.list_songs(query=query, tag_ids=selected, match_all_tags=match_all,
                             statuses=statuses, musical_key=key,
                             singer=singer.strip() or None, pitch_mode=pitch)
+    return rows, (query, tuple(selected), match_all, tuple(statuses), key, singer, pitch)
 
 
 def _song_card(row: Row, rows: list[Row], pitch: bool) -> None:
@@ -86,11 +87,13 @@ def render() -> None:
     st.header("Library")
     pitch = st.session_state.get("pitch_mode", False)
 
-    rows = _filters(pitch)
+    rows, filters = _filters(pitch)
     if not rows:
         st.caption("No songs match.")
         return
     st.caption(f"{len(rows)} song{'s' if len(rows) != 1 else ''}")
     ui.play_all_buttons(rows, "library")
-    for row in rows:
+    shown, _ = ui.paginate(rows, "library", reset_on=filters)
+    for row in shown:
         _song_card(row, rows, pitch)
+    ui.pager(len(rows), "library")

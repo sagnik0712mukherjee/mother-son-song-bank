@@ -41,6 +41,7 @@ def _move(setlist_id: int, ids: list[int], i: int, step: int) -> None:
     ids = ids.copy()
     ids[i], ids[i + step] = ids[i + step], ids[i]
     db.reorder_songs(setlist_id, ids)
+    songs.mark_setlist_reordered(setlist_id)
 
 
 def _client_feedback(items: list) -> None:
@@ -67,6 +68,8 @@ def _detail(setlist: dict) -> None:
         st.text(setlist["notes"])
 
     rows = db.setlist_songs(sid)
+    if not setlist["custom_order"]:
+        rows = sorted(rows, key=lambda r: (r["created_at"], r["id"]), reverse=True)
     ui.play_all_buttons(rows, f"sl{sid}")
     if st.button("Share with client", icon=":material/share:", disabled=not rows):
         ui.share_dialog(setlist_id=sid)
@@ -75,7 +78,8 @@ def _detail(setlist: dict) -> None:
     with songs_tab:
         ids = [r["id"] for r in rows]
         feedback = shares.feedback(setlist_id=sid)
-        for i, row in enumerate(rows):
+        shown, first = ui.paginate(rows, f"setlist_{sid}")
+        for i, row in enumerate(shown, start=first):
             with st.container(border=True):
                 st.html(f'<span style="font-size:15px">{i + 1}. {ui.escape(row["title"])}</span>'
                         f' &nbsp;{ui.badge(row["status"])}')
@@ -95,6 +99,8 @@ def _detail(setlist: dict) -> None:
                                   key=f"down_{key}", on_click=_move, args=(sid, ids, i, 1))
                     st.button("", icon=":material/close:", help="Remove from setlist",
                               key=f"remove_{key}", on_click=db.remove_song, args=(sid, row["id"]))
+
+        ui.pager(len(rows), f"setlist_{sid}")
 
         rest = {r["id"]: r["title"] for r in songs.list_songs()
                 if r["id"] not in ids and r["status"] != "DROPPED"}

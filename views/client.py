@@ -39,7 +39,8 @@ def render(token: str) -> None:
             if st.button("Shuffle", icon=":material/shuffle:"):
                 player.play([_track(r) for r in playable], shuffle=True)
 
-    for row in rows:
+    shown, _ = ui.paginate(rows, "client")
+    for row in shown:
         sid, mine = row["id"], row["reaction"]
         with st.container(border=True):
             vocals = f"Vocals: {row['singers']}" if row["singers"] else None
@@ -72,4 +73,5 @@ def render(token: str) -> None:
                                 st.rerun()
                             st.error("This link isn't accepting comments any more.")
 
+    ui.pager(len(rows), "client")
     player.render(loader=partial(shares.shared_audio, token))

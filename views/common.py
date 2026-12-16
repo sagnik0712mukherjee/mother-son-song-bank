@@ -94,6 +94,48 @@ def reaction_buttons(prefix: str, scope: str, song_id: int, saved: int,
                       on_click=_react, args=(key, 0 if value == mine else mine, write))
 
 
+PER_PAGE = 15
+
+
+def _turn_page(state_key: str, to: int) -> None:
+    st.session_state[state_key] = to
+    st.session_state._scroll_up = st.session_state.get("_scroll_up", 0) + 1
+
+
+def paginate(rows: Sequence[Any], key: str, reset_on: Any = None) -> tuple[Sequence[Any], int]:
+    """The rows for the current page and the index of the first one.
+    Goes back to page 1 whenever reset_on changes (a new search, say).
+    Call pager() with the same key underneath the list."""
+    state_key = f"page_of_{key}"
+    if st.session_state.get(f"{state_key}_for") != reset_on:
+        st.session_state[f"{state_key}_for"] = reset_on
+        st.session_state[state_key] = 0
+    last = max(0, (len(rows) - 1) // PER_PAGE)
+    page = min(st.session_state.get(state_key, 0), last)
+    st.session_state[state_key] = page
+    start = page * PER_PAGE
+    return rows[start:start + PER_PAGE], start
+
+
+def pager(total: int, key: str) -> None:
+    if nonce := st.session_state.pop("_scroll_up", None):
+        st.html(f"""<script>/* {nonce} */
+            document.querySelectorAll('[data-testid="stMain"], [data-testid="stAppViewContainer"]')
+              .forEach(e => e.scrollTo(0, 0));
+            window.scrollTo(0, 0);</script>""", unsafe_allow_javascript=True)
+    pages = -(-total // PER_PAGE)
+    if pages < 2:
+        return
+    state_key = f"page_of_{key}"
+    page = st.session_state.get(state_key, 0)
+    with st.container(horizontal=True, horizontal_alignment="center", vertical_alignment="center"):
+        st.button("", icon=":material/chevron_left:", key=f"{key}_prev", help="Previous page",
+                  disabled=page == 0, on_click=_turn_page, args=(state_key, page - 1))
+        st.markdown(f"Page {page + 1} of {pages}", width="content")
+        st.button("", icon=":material/chevron_right:", key=f"{key}_next", help="Next page",
+                  disabled=page >= pages - 1, on_click=_turn_page, args=(state_key, page + 1))
+
+
 def play_rows(rows: Sequence[Row], song_id: int | None = None, shuffle: bool = False) -> None:
     """Queue every row that has an MP3, starting at song_id if given."""
     playable = [r for r in rows if r["has_audio"]]

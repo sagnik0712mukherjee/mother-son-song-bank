@@ -13,7 +13,7 @@ st.set_page_config(
 from components.player import player  # noqa: E402
 from core import auth  # noqa: E402
 from db import audio_cache  # noqa: E402
-from db.songs import ensure_link_columns, get_audio  # noqa: E402
+from db.songs import ensure_columns, get_audio  # noqa: E402
 from db.tags import ensure_starter_tags  # noqa: E402
 from views import (  # noqa: E402
     client,
@@ -69,13 +69,13 @@ def nav(where: str, current: str, visible: list[str]) -> None:
 def main() -> None:
     st.html(Path(__file__).parent / "ui" / "theme.css")
 
+    ensure_columns()
     token = auth.share_token()
     if token:  # a client link: no passcode, no navigation, only the shared songs
         client.render(token)
         return
 
     auth.require_owner()
-    ensure_link_columns()
     ensure_starter_tags()
     audio_cache.warm()
 

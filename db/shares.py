@@ -145,7 +145,10 @@ def shared_songs(token: str) -> list[Row]:
         JOIN songs s ON s.id = x.song_id
         LEFT JOIN song_audio a ON a.song_id = s.id
         LEFT JOIN client_reactions r ON r.link_id = x.link_id AND r.song_id = s.id
-        ORDER BY x.position, s.id
+        ORDER BY CASE WHEN (SELECT sl.custom_order FROM share_links l
+                            JOIN setlists sl ON sl.id = l.setlist_id
+                            WHERE l.token = %(token)s) THEN x.position END,
+                 s.created_at DESC, s.id DESC
         """,
         {"token": token},
     )

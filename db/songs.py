@@ -38,8 +38,8 @@ EDITABLE_FIELDS = (
 )
 
 @st.cache_resource(show_spinner=False)
-def ensure_link_columns() -> None:
-    """Adds the listening-link columns to databases created before they existed."""
+def ensure_columns() -> None:
+    """Adds columns introduced after the database was first created."""
     execute(
         """
         ALTER TABLE songs
@@ -48,6 +48,7 @@ def ensure_link_columns() -> None:
             ADD COLUMN IF NOT EXISTS spotify_url TEXT
         """
     )
+    execute("ALTER TABLE setlists ADD COLUMN IF NOT EXISTS custom_order BOOLEAN NOT NULL DEFAULT false")
 
 
 MAX_MP3_BYTES = 30 * 1024 * 1024
@@ -123,11 +124,10 @@ def list_songs(
     """Songs with their tags and audio info, never the MP3 bytes."""
     where: list[str] = []
     params: dict[str, Any] = {}
-    join, order = "", "lower(s.title)"
+    join, order = "", "s.created_at DESC, s.id DESC"  # latest first, search results too
 
     if query.strip():
         join = "JOIN search_songs(%(query)s) r ON r.song_id = s.id"
-        order = "r.rank DESC, lower(s.title)"
         params["query"] = query
 
     tags = list(set(tag_ids))
@@ -246,6 +246,11 @@ def get_audio(song_id: int) -> bytes | None:
 
 def delete_audio(song_id: int) -> None:
     execute("DELETE FROM song_audio WHERE song_id = %s", (song_id,))
+
+
+def mark_setlist_reordered(setlist_id: int) -> None:
+    """From now on this setlist keeps its hand-made order instead of latest first."""
+    execute("UPDATE setlists SET custom_order = true WHERE id = %s", (setlist_id,))
 
 
 def set_my_reaction(song_id: int, reaction: int) -> None:

@@ -56,7 +56,8 @@ def render() -> None:
 
     if any(r["has_audio"] for r in rows):
         ui.play_all_buttons(rows, "released")
-    for row in rows:
+    shown, _ = ui.paginate(rows, "released")
+    for row in shown:
         with st.container(border=True):
             summary = [row["singers"], row["musical_key"],
                        f"{row['tempo']} BPM" if row["tempo"] else None,
@@ -87,3 +88,4 @@ def render() -> None:
                     )
                     st.html('<div style="color:#F5D84A;font-family:Georgia,serif;margin-top:8px">'
                             f"{group}</div>{lines}")
+    ui.pager(len(rows), "released")
