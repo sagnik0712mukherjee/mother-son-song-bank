@@ -118,7 +118,7 @@ END $$;
 
 CREATE OR REPLACE TRIGGER songs_touch BEFORE UPDATE ON songs
     FOR EACH ROW
-    WHEN ((to_jsonb(OLD) - 'my_reaction') IS DISTINCT FROM (to_jsonb(NEW) - 'my_reaction'))
+    WHEN ((to_jsonb(OLD) - 'my_reaction' - 'created_at' - 'updated_at') IS DISTINCT FROM (to_jsonb(NEW) - 'my_reaction' - 'created_at' - 'updated_at'))
     EXECUTE FUNCTION touch_updated_at();
 CREATE OR REPLACE TRIGGER setlists_touch BEFORE UPDATE ON setlists
     FOR EACH ROW EXECUTE FUNCTION touch_updated_at();
