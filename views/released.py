@@ -2,6 +2,7 @@
 
 import streamlit as st
 
+from core import links
 from db import songs
 from views import common as ui
 
@@ -53,17 +54,21 @@ def render() -> None:
         st.caption("No released songs yet.")
         return
 
-    ui.play_all_buttons(rows, "released")
+    if any(r["has_audio"] for r in rows):
+        ui.play_all_buttons(rows, "released")
     for row in rows:
         with st.container(border=True):
             summary = [row["singers"], row["musical_key"],
                        f"{row['tempo']} BPM" if row["tempo"] else None,
                        _value(row, "release_date"), *row["tags"]]
-            st.html(f'<span style="font-size:17px">{ui.escape(row["title"])}</span> &nbsp;'
-                    f'{ui.badge("RELEASED")}<div>{ui.chips(summary)}</div>')
+            st.html(links.with_thumbnail(row,
+                    f'<span style="font-size:17px">{ui.escape(row["title"])}</span> &nbsp;'
+                    f'{ui.badge("RELEASED")}<div>{ui.chips(summary)}</div>'))
+            links.buttons(row)
             with st.container(horizontal=True):
-                if st.button("", icon=":material/play_arrow:", type="primary", help="Play",
-                             key=f"rel_play_{row['id']}", disabled=not row["has_audio"]):
+                if row["has_audio"] and st.button(
+                        "", icon=":material/play_arrow:", type="primary", help="Play",
+                        key=f"rel_play_{row['id']}"):
                     ui.play_rows(rows, row["id"])
                 if not pitch:
                     if st.button("Release details", icon=":material/album:",

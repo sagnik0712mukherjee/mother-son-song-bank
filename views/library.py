@@ -5,6 +5,7 @@ from functools import partial
 import streamlit as st
 
 from components.player import player
+from core import links
 from db import songs, tags
 from db.connection import Row
 from views import common as ui
@@ -41,18 +42,24 @@ def _song_card(row: Row, rows: list[Row], pitch: bool) -> None:
     with st.container(border=True):
         vocals = f"Vocals: {row['singers']}" if row["singers"] else None
         line = " · ".join(x for x in (vocals, ui.duration(row["duration_sec"])) if x)
-        if not row["has_audio"]:
+        released = row["status"] == "RELEASED"
+        if not row["has_audio"] and not released:
             line = " · ".join(x for x in (line, "No MP3 yet") if x)
         head = f'<span style="font-size:16px">{ui.escape(row["title"])}</span>'
         if not pitch:
             head += " &nbsp;" + ui.badge(row["status"])
-        st.html(f'{head}<div style="font-size:12px;color:#A3A3A3;margin-top:4px">'
+        body = (f'{head}<div style="font-size:12px;color:#A3A3A3;margin-top:4px">'
                 f'{ui.escape(line)}</div>{ui.chips(row["tags"])}')
+        st.html(links.with_thumbnail(row, body) if released else body)
+        if released:
+            links.buttons(row)
 
         with st.container(horizontal=True, vertical_alignment="center"):
-            if st.button("", icon=":material/play_arrow:", type="primary", key=f"play_{sid}",
-                         disabled=not row["has_audio"], help="Play"):
-                ui.play_rows(rows, sid)
+            if row["has_audio"] or not released:
+                if st.button("", icon=":material/play_arrow:", type="primary", key=f"play_{sid}",
+                             disabled=not row["has_audio"],
+                             help="Play" if row["has_audio"] else "No MP3 yet"):
+                    ui.play_rows(rows, sid)
             if pitch:
                 return
             ui.reaction_buttons("", "owner", sid, row["my_reaction"],

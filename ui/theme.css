@@ -111,3 +111,8 @@ section[data-testid="stSidebar"] [data-testid="stImage"] { margin-top: -1.5rem; 
 
 /* Don't grey the page out while Streamlit is working */
 [data-stale="true"], .stApp [data-stale="true"] { opacity: 1 !important; transition: none !important; }
+
+/* Play on a song with nothing to play: visibly off, not a black hole */
+button[kind="primary"]:disabled {
+    background: #2A2710 !important; border-color: #2A2710 !important; color: #8A7C2E !important;
+}

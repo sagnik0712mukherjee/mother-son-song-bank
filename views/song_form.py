@@ -8,6 +8,7 @@ from typing import Any
 
 import streamlit as st
 
+from core import links
 from db import songs, tags
 from views import common as ui
 
@@ -42,6 +43,9 @@ def _save(song_id: int | None, k: str, back: str) -> None:
     try:
         if not fields["title"].strip():
             raise ValueError("Song title can't be empty.")
+        for field in links.LINKS:  # only on screen when the status is Released
+            if f"{k}_{field}" in state:
+                fields[field] = links.clean(field, state[f"{k}_{field}"])
         audio = songs.read_mp3(upload.name, upload.getvalue()) if upload else None
     except ValueError as exc:
         state.form_error = str(exc)
@@ -123,18 +127,26 @@ def render() -> None:
     known = [t["name"] for t in tags.list_tags()]
     statuses = list(songs.STATUSES)
 
+    # Outside the form, so picking Released swaps the MP3 box for the link boxes at once.
+    status = st.selectbox("Status", statuses, index=statuses.index(s.get("status", "WIP")),
+                          format_func=lambda x: songs.STATUSES[x].label, key=f"{k}_status")
+
     with st.form(f"{k}_form", border=False, enter_to_submit=False):
         text("Song title", "title")
-        st.selectbox("Status", statuses, index=statuses.index(s.get("status", "WIP")),
-                     format_func=lambda x: songs.STATUSES[x].label, key=f"{k}_status")
 
-        st.subheader("Audio")
-        if s.get("has_audio"):
-            st.caption(f"Current MP3: {s['filename']} ({ui.duration(s['duration_sec'])}). "
-                       "Upload another to replace it.")
-        st.file_uploader("MP3", type="mp3", key=f"{k}_mp3", label_visibility="collapsed")
-        if s.get("has_audio"):
-            st.checkbox("Remove the current MP3", key=f"{k}_remove")
+        if status == "RELEASED":
+            st.subheader("Listen on")
+            st.caption("All optional. Paste whichever links you have.")
+            for field, (label, _, _, placeholder) in links.LINKS.items():
+                text(label, field, placeholder=placeholder)
+        else:
+            st.subheader("Audio")
+            if s.get("has_audio"):
+                st.caption(f"Current MP3: {s['filename']} ({ui.duration(s['duration_sec'])}). "
+                           "Upload another to replace it.")
+            st.file_uploader("MP3", type="mp3", key=f"{k}_mp3", label_visibility="collapsed")
+            if s.get("has_audio"):
+                st.checkbox("Remove the current MP3", key=f"{k}_remove")
 
         st.subheader("Tags")
         st.multiselect("Tags", known, default=s.get("tags", []), accept_new_options=True,

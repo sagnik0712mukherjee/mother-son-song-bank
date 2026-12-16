@@ -11,7 +11,7 @@ from urllib.parse import quote
 import streamlit as st
 
 from components.player import player
-from core import auth
+from core import auth, links
 from db import setlists as setlists_db
 from db import shares, songs
 from db.connection import Row
@@ -128,6 +128,11 @@ def release_dialog(song_id: int) -> None:
         return
     st.caption(song["title"])
     with st.form(f"release_{song_id}", border=False, enter_to_submit=False):
+        urls = {
+            field: st.text_input(f"{label} link (optional)", value=song[field] or "",
+                                 placeholder=placeholder, key=f"rel_{song_id}_{field}")
+            for field, (label, _, _, placeholder) in links.LINKS.items()
+        }
         fields: dict[str, Any] = {
             field: st.text_input(label, value=song[field] or "", key=f"rel_{song_id}_{field}")
             for label, field in _RELEASE_FIELDS
@@ -138,9 +143,14 @@ def release_dialog(song_id: int) -> None:
         fields["release_note"] = st.text_area(
             "Release note", value=song["release_note"] or "", key=f"rel_{song_id}_note")
         if st.form_submit_button("Save release details", type="primary"):
-            songs.update_song(song_id, fields)
-            flash("Release details saved")
-            st.rerun()
+            try:
+                fields.update({f: links.clean(f, v) for f, v in urls.items()})
+            except ValueError as exc:
+                st.error(str(exc))
+            else:
+                songs.update_song(song_id, fields)
+                flash("Release details saved")
+                st.rerun()
 
 
 @st.dialog("Enter passcode")

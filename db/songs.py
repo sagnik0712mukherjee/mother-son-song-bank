@@ -7,6 +7,7 @@ from typing import Any
 
 from mutagen import MutagenError
 from mutagen.mp3 import MP3
+import streamlit as st
 from psycopg import Connection, sql
 
 from db import audio_cache
@@ -33,7 +34,21 @@ EDITABLE_FIELDS = (
     "recording_engineer", "mix_master_engineer",
     "music_label", "production_house", "release_date", "release_note",
     "lyrics", "comments", "pitchable",
+    "youtube_url", "ytmusic_url", "spotify_url",
 )
+
+@st.cache_resource(show_spinner=False)
+def ensure_link_columns() -> None:
+    """Adds the listening-link columns to databases created before they existed."""
+    execute(
+        """
+        ALTER TABLE songs
+            ADD COLUMN IF NOT EXISTS youtube_url TEXT,
+            ADD COLUMN IF NOT EXISTS ytmusic_url TEXT,
+            ADD COLUMN IF NOT EXISTS spotify_url TEXT
+        """
+    )
+
 
 MAX_MP3_BYTES = 30 * 1024 * 1024
 
