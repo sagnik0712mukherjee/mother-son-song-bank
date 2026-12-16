@@ -54,11 +54,10 @@ def render() -> None:
         st.caption("No released songs yet.")
         return
 
-    if any(r["has_audio"] for r in rows):
-        ui.play_all_buttons(rows, "released")
-    shown, _ = ui.paginate(rows, "released")
+    rows, order = ui.list_toolbar(rows, "released", play=any(r["has_audio"] for r in rows))
+    shown, _ = ui.paginate(rows, "released", reset_on=order)
     for row in shown:
-        with st.container(border=True):
+        with st.container(border=True, key=f"songcard_{row['id']}_released"):
             summary = [row["singers"], row["musical_key"],
                        f"{row['tempo']} BPM" if row["tempo"] else None,
                        _value(row, "release_date"), *row["tags"]]

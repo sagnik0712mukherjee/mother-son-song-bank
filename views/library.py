@@ -31,16 +31,26 @@ def _filters(pitch: bool) -> tuple[list[Row], tuple]:
                                       format_func=lambda s: songs.STATUSES[s].label)
         key = st.selectbox("Key", songs.used_keys(), index=None, placeholder="Any key")
         singer = st.text_input("Singer", placeholder="Any singer")
+        left, right = st.columns(2)
+        tempo_min = left.number_input("Tempo from (BPM)", min_value=20, max_value=400, step=1,
+                                      value=None, placeholder="Any")
+        tempo_max = right.number_input("Tempo to (BPM)", min_value=20, max_value=400, step=1,
+                                       value=None, placeholder="Any")
+        if tempo_min is not None and tempo_max is not None and tempo_min > tempo_max:
+            tempo_min, tempo_max = tempo_max, tempo_min
+        if tempo_min is not None or tempo_max is not None:
+            st.caption("Songs with no tempo filled in are hidden while this is on.")
 
     rows = songs.list_songs(query=query, tag_ids=selected, match_all_tags=match_all,
                             statuses=statuses, musical_key=key,
-                            singer=singer.strip() or None, pitch_mode=pitch)
-    return rows, (query, tuple(selected), match_all, tuple(statuses), key, singer, pitch)
+                            singer=singer.strip() or None, pitch_mode=pitch,
+                            tempo_min=tempo_min, tempo_max=tempo_max)
+    return rows, (query, tuple(selected), match_all, tuple(statuses), key, singer, tempo_min, tempo_max, pitch)
 
 
 def _song_card(row: Row, rows: list[Row], pitch: bool) -> None:
     sid = row["id"]
-    with st.container(border=True):
+    with st.container(border=True, key=f"songcard_{sid}_library"):
         vocals = f"Vocals: {row['singers']}" if row["singers"] else None
         line = " · ".join(x for x in (vocals, ui.duration(row["duration_sec"])) if x)
         released = row["status"] == "RELEASED"
@@ -92,8 +102,8 @@ def render() -> None:
         st.caption("No songs match.")
         return
     st.caption(f"{len(rows)} song{'s' if len(rows) != 1 else ''}")
-    ui.play_all_buttons(rows, "library")
-    shown, _ = ui.paginate(rows, "library", reset_on=filters)
+    rows, order = ui.list_toolbar(rows, "library")
+    shown, _ = ui.paginate(rows, "library", reset_on=(filters, order))
     for row in shown:
         _song_card(row, rows, pitch)
     ui.pager(len(rows), "library")

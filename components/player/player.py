@@ -306,9 +306,44 @@ function engine() {
   for (const e of ["play", "pause", "timeupdate", "loadedmetadata"])
     a.addEventListener(e, () => P.draw());
   setInterval(() => { if (P.current()) { P.pump(); P.draw(); } }, 500);
+  setInterval(() => markCards(P), 250);
 
   P.draw = () => P.ui && P.ui();
   return P;
+}
+
+// Outlines the card of the song that's in the player. Views tag their cards
+// with key="songcard_<song id>_<page>". Runs on a timer, so it follows
+// next/autoplay and page changes without a Streamlit rerun.
+const CARD_CSS = `
+  [class*="st-key-songcard_"][data-ssmw] { position: relative;
+    border-color: #F5D84A !important; background: rgba(245, 216, 74, .05);
+    box-shadow: 0 0 0 2px #F5D84A, 0 0 22px rgba(245, 216, 74, .18); }
+  [class*="st-key-songcard_"][data-ssmw]::after { position: absolute; top: 14px; right: 16px;
+    font-size: 10px; font-weight: 600; letter-spacing: .14em; line-height: 1;
+    padding: 6px 11px; border-radius: 999px; pointer-events: none; z-index: 2; }
+  [class*="st-key-songcard_"][data-ssmw="playing"]::after { content: "NOW PLAYING";
+    background: #F5D84A; color: #000000; }
+  [class*="st-key-songcard_"][data-ssmw="paused"]::after { content: "PAUSED";
+    background: #000000; color: #F5D84A; box-shadow: inset 0 0 0 1px #F5D84A; }
+  @media (max-width: 700px) {
+    [class*="st-key-songcard_"][data-ssmw]::after { top: -11px; right: 18px; }
+  }`;
+
+function markCards(P) {
+  if (!document.getElementById("ssmw-cards")) {
+    const s = document.createElement("style");
+    s.id = "ssmw-cards"; s.textContent = CARD_CSS;
+    document.head.appendChild(s);
+  }
+  const t = P.current();
+  const state = P.wantPlay || !P.audio.paused ? "playing" : "paused";
+  document.querySelectorAll('[class*="st-key-songcard_"]').forEach(card => {
+    const m = card.className.match(/st-key-songcard_(\d+)_/);
+    if (t && m && +m[1] === t.id) {
+      if (card.dataset.ssmw !== state) card.dataset.ssmw = state;
+    } else if (card.dataset.ssmw) delete card.dataset.ssmw;
+  });
 }
 
 const fmt = s => isFinite(s) ? Math.floor(s / 60) + ":" + String(Math.floor(s % 60)).padStart(2, "0") : "0:00";

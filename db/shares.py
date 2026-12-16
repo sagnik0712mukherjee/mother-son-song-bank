@@ -133,7 +133,7 @@ def shared_songs(token: str) -> list[Row]:
     """Only client-safe fields. No private comments, status or other credits."""
     return fetch_all(
         f"""
-        SELECT s.id, s.title, s.singers, s.composer, a.duration_sec,
+        SELECT s.id, s.title, s.singers, s.composer, s.tempo, s.created_at, a.duration_sec,
                a.song_id IS NOT NULL AS has_audio,
                CASE WHEN x.show_lyrics THEN s.lyrics END AS lyrics,
                CASE WHEN x.show_lyrics THEN s.lyricist END AS lyricist,

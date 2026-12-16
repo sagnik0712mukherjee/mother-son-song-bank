@@ -120,6 +120,8 @@ def list_songs(
     musical_key: str | None = None,
     singer: str | None = None,
     pitch_mode: bool = False,
+    tempo_min: int | None = None,
+    tempo_max: int | None = None,
 ) -> list[Row]:
     """Songs with their tags and audio info, never the MP3 bytes."""
     where: list[str] = []
@@ -150,6 +152,12 @@ def list_songs(
     if singer:
         where.append("strpos(lower(s.singers), lower(%(singer)s)) > 0")
         params["singer"] = singer
+    if tempo_min is not None:
+        where.append("s.tempo >= %(tempo_min)s")
+        params["tempo_min"] = tempo_min
+    if tempo_max is not None:
+        where.append("s.tempo <= %(tempo_max)s")
+        params["tempo_max"] = tempo_max
     if pitch_mode:
         where.append("s.pitchable AND s.status NOT IN ('WIP', 'DROPPED')")
 

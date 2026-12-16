@@ -28,21 +28,31 @@ def render(token: str) -> None:
     st.image(str(ui.LOGO), width=150)
     st.header(link["setlist_name"] or "A song for you")
     rows = shares.shared_songs(token)
+    order = None
     playable = [r for r in rows if r["has_audio"]]
     if not rows:
         st.caption("There are no songs here right now.")
 
-    if len(playable) > 1:
-        with st.container(horizontal=True):
-            if st.button("Play all", icon=":material/play_arrow:", type="primary"):
-                player.play([_track(r) for r in playable])
-            if st.button("Shuffle", icon=":material/shuffle:"):
-                player.play([_track(r) for r in playable], shuffle=True)
+    if len(rows) > 1:
+        bar = st.container(horizontal=True, horizontal_alignment="distribute",
+                           vertical_alignment="center")
+        with bar:
+            left = st.container(horizontal=True, width="content")
+            order = st.selectbox("Sort by", ["Default order", *ui.SORTS], key="client_sort",
+                                 label_visibility="collapsed", width=230, **ui.NO_TYPING)
+        rows = ui.sort_rows(rows, order)
+        playable = [r for r in rows if r["has_audio"]]
+        if len(playable) > 1:
+            with left:
+                if st.button("Play all", icon=":material/play_arrow:", type="primary"):
+                    player.play([_track(r) for r in playable])
+                if st.button("Shuffle", icon=":material/shuffle:"):
+                    player.play([_track(r) for r in playable], shuffle=True)
 
-    shown, _ = ui.paginate(rows, "client")
+    shown, _ = ui.paginate(rows, "client", reset_on=order)
     for row in shown:
         sid, mine = row["id"], row["reaction"]
-        with st.container(border=True):
+        with st.container(border=True, key=f"songcard_{sid}_client"):
             vocals = f"Vocals: {row['singers']}" if row["singers"] else None
             line = " · ".join(x for x in (vocals, ui.duration(row["duration_sec"])) if x)
             st.html(f'<span style="font-size:16px">{ui.escape(row["title"])}</span>'

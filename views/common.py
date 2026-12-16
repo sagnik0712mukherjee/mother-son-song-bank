@@ -4,6 +4,7 @@ from collections.abc import Callable, Sequence
 from concurrent.futures import ThreadPoolExecutor
 from datetime import date, datetime, timedelta, timezone
 from html import escape
+from inspect import signature
 from pathlib import Path
 from typing import Any
 from urllib.parse import quote
@@ -143,14 +144,63 @@ def play_rows(rows: Sequence[Row], song_id: int | None = None, shuffle: bool = F
     player.play([player.track(r) for r in playable], start=start, shuffle=shuffle)
 
 
-def play_all_buttons(rows: Sequence[Row], key: str) -> None:
-    empty = not any(r["has_audio"] for r in rows)
-    with st.container(horizontal=True):
-        if st.button("Play all", icon=":material/play_arrow:", type="primary",
-                     disabled=empty, key=f"{key}_play_all"):
-            play_rows(rows)
-        if st.button("Shuffle", icon=":material/shuffle:", disabled=empty, key=f"{key}_shuffle"):
-            play_rows(rows, shuffle=True)
+def _by_title(r: Row) -> tuple:
+    return (r["title"].casefold(), r["id"])
+
+
+def _by_date(r: Row) -> tuple:
+    return (r["created_at"], r["id"])
+
+
+# label -> (sort key, descending)
+SORTS: dict[str, tuple[Callable[[Row], Any], bool]] = {
+    "Newest first": (_by_date, True),
+    "Oldest first": (_by_date, False),
+    "A to Z": (_by_title, False),
+    "Z to A": (_by_title, True),
+    "Tempo: slow to fast": (lambda r: r["tempo"], False),
+    "Tempo: fast to slow": (lambda r: r["tempo"], True),
+}
+
+
+# Turns off type-to-search in the sort box. Older Streamlit versions don't have the option.
+NO_TYPING: dict[str, Any] = (
+    {"filter_mode": None} if "filter_mode" in signature(st.selectbox).parameters else {}
+)
+
+
+def sort_rows(rows: Sequence[Row], choice: str) -> list[Row]:
+    if choice not in SORTS:
+        return list(rows)
+    key, descending = SORTS[choice]
+    if choice.startswith("Tempo"):  # songs with no tempo go last, in both directions
+        filled = sorted((r for r in rows if r["tempo"]), key=key, reverse=descending)
+        return filled + [r for r in rows if not r["tempo"]]
+    return sorted(rows, key=key, reverse=descending)
+
+
+def list_toolbar(rows: Sequence[Row], key: str, default: str = "Newest first",
+                 play: bool = True) -> tuple[list[Row], str]:
+    """Play all and Shuffle on the left, sort on the right.
+    Returns the rows in the chosen order, and the choice."""
+    options = list(SORTS) if default in SORTS else [default, *SORTS]
+    bar = st.container(horizontal=True, horizontal_alignment="distribute",
+                       vertical_alignment="center")
+    with bar:
+        left = st.container(horizontal=True, width="content")
+        choice = st.selectbox("Sort by", options, key=f"{key}_sort",
+                              label_visibility="collapsed", width=230, **NO_TYPING)
+    ordered = sort_rows(rows, choice)
+    empty = not any(r["has_audio"] for r in ordered)
+    with left:
+        if play:
+            if st.button("Play all", icon=":material/play_arrow:", type="primary",
+                         disabled=empty, key=f"{key}_play_all"):
+                play_rows(ordered)
+            if st.button("Shuffle", icon=":material/shuffle:", disabled=empty,
+                         key=f"{key}_shuffle"):
+                play_rows(ordered, shuffle=True)
+    return ordered, choice
 
 
 _RELEASE_FIELDS = [
