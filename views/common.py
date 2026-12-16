@@ -87,6 +87,22 @@ def with_dates(row: Row, body: str) -> str:
             f'<div class="ssmw-dates">{lines}</div></div>')
 
 
+_CREDITS = (("Composer", "composer"), ("Lyricist", "lyricist"),
+            ("Singer", "singers"), ("Music Producer", "music_producer"))
+
+
+def credits(row: Row, *extra: str | None) -> str:
+    """The credits line on a song card, always in the same order. Blank ones are left out."""
+    parts = [f'{label}: <span style="color:#D4D4D4">{escape(row[field])}</span>'
+             for label, field in _CREDITS if row.get(field)]
+    line = ' <span style="color:#555555">&nbsp;|&nbsp;</span> '.join(parts)
+    line = " · ".join(x for x in (line, *(escape(e) for e in extra if e)) if x)
+    if not line:
+        return ""
+    return ('<div style="font-size:12px;line-height:1.7;color:#8F8F8F;margin-top:4px;'
+            f'overflow-wrap:anywhere">{line}</div>')
+
+
 def chips(items: Sequence[Any]) -> str:
     return "".join(
         '<span style="display:inline-block;background:#1F1C08;color:#FFFFFF;border-radius:999px;'
