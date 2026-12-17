@@ -1,6 +1,6 @@
 # Swastika & Sagnik's Music World
 
-A private home for the songs of a mother-son composer duo: catalogue, play, organise and pitch.
+Swastika - Sagnik's
 
 Built with Python, Streamlit and Neon (Postgres).
 
