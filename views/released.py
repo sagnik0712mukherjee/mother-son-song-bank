@@ -69,6 +69,7 @@ def render() -> None:
                         key=f"rel_play_{row['id']}"):
                     ui.play_rows(rows, row["id"])
                 if not pitch:
+                    ui.lyrics_button(row["id"], "rel")
                     if st.button("Release details", icon=":material/album:",
                                  key=f"rel_info_{row['id']}"):
                         ui.release_dialog(row["id"])

@@ -3,6 +3,7 @@
 import logging
 from collections.abc import Mapping, Sequence
 from concurrent.futures import ThreadPoolExecutor
+from datetime import date, datetime, time, timedelta, timezone
 from html import escape
 from typing import Any
 
@@ -14,6 +15,9 @@ from views import common as ui
 
 # Saves run off the script thread: the screen can show a spinner, and no tap can cut one short.
 _saves = ThreadPoolExecutor(max_workers=2, thread_name_prefix="save")
+
+_IST = timezone(timedelta(hours=5, minutes=30))
+_DATE_FIELDS = (("created_at", "created"), ("updated_at", "updated"))
 
 _TEXT_FIELDS = (
     "title", "musical_key", "time_signature", "composer", "singers",
@@ -32,6 +36,22 @@ def _write(song_id: int | None, fields: Mapping[str, Any], tag_names: Sequence[s
             songs.delete_audio(song_id)
 
 
+def _picked_dates(k: str) -> dict[str, datetime]:
+    """Only dates the user actually typed or changed; blank or untouched ones stay automatic."""
+    state = st.session_state
+    original = state.get(f"{k}_orig", {})
+    picked = {}
+    for field, key in _DATE_FIELDS:
+        day = state.get(f"{k}_{key}")
+        if day is not None and day != original.get(field):
+            picked[field] = datetime.combine(day, time(12, 0), tzinfo=_IST)
+    created = state.get(f"{k}_created") or original.get("created_at")
+    updated = state.get(f"{k}_updated") or original.get("updated_at")
+    if created and updated and created > updated:
+        raise ValueError("Created date can't be after the updated date.")
+    return picked
+
+
 def _save(song_id: int | None, k: str, back: str) -> None:
     state = st.session_state
     if state.get("saving"):
@@ -47,6 +67,7 @@ def _save(song_id: int | None, k: str, back: str) -> None:
             if f"{k}_{field}" in state:
                 fields[field] = links.clean(field, state[f"{k}_{field}"])
         audio = songs.read_mp3(upload.name, upload.getvalue()) if upload else None
+        fields.update(_picked_dates(k))
     except ValueError as exc:
         state.form_error = str(exc)
         return
@@ -175,6 +196,17 @@ def render() -> None:
         st.subheader("Lyrics")
         st.text_area("Lyrics", value=s.get("lyrics") or "", height=300,
                      key=f"{k}_lyrics", label_visibility="collapsed")
+
+        st.subheader("Dates")
+        st.caption("Optional. Leave blank to use today's date. Change them to back-date a song "
+                   "or fix its history.")
+        today = datetime.now(_IST).date()
+        original = {f: s[f].astimezone(_IST).date() for f, _ in _DATE_FIELDS if s.get(f)}
+        st.session_state[f"{k}_orig"] = original
+        for field, key in _DATE_FIELDS:
+            st.date_input("Created on" if key == "created" else "Updated on",
+                          value=original.get(field), format="DD/MM/YYYY",
+                          min_value=date(2000, 1, 1), max_value=today, key=f"{k}_{key}")
 
         st.subheader("Private")
         st.text_area("Comments (only you see these)", value=s.get("comments") or "",

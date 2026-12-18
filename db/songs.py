@@ -35,6 +35,7 @@ EDITABLE_FIELDS = (
     "music_label", "production_house", "release_date", "release_note",
     "lyrics", "comments", "pitchable",
     "youtube_url", "ytmusic_url", "spotify_url", "vocal_type",
+    "created_at", "updated_at",
 )
 
 VOICES = ("Male", "Female", "Duet")
@@ -220,6 +221,8 @@ def create_song(
     data = _clean(fields)
     if not data.get("title"):
         raise ValueError("Song title can't be empty.")
+    if data.get("created_at") and not data.get("updated_at"):
+        data["updated_at"] = data["created_at"]  # a back-dated song starts out un-edited
     query = sql.SQL("INSERT INTO songs ({}) VALUES ({}) RETURNING id").format(
         sql.SQL(", ").join(map(sql.Identifier, data)),
         sql.SQL(", ").join(map(sql.Placeholder, data)),
@@ -240,6 +243,9 @@ def update_song(
 ) -> None:
     """Update only what is passed. tag_ids=None leaves tags alone; [] clears them."""
     data = _clean(fields)
+    # Dates go in a second statement: the touch trigger would overwrite updated_at in the first.
+    dates = {k: data.pop(k) for k in ("created_at", "updated_at") if data.get(k)}
+    data.pop("created_at", None), data.pop("updated_at", None)
     with transaction() as conn:
         if data:
             query = sql.SQL("UPDATE songs SET {} WHERE id = {}").format(
@@ -250,6 +256,12 @@ def update_song(
                 sql.Placeholder("_id"),
             )
             conn.execute(query, {**data, "_id": song_id})
+        if dates:
+            conn.execute(sql.SQL("UPDATE songs SET {} WHERE id = {}").format(
+                sql.SQL(", ").join(
+                    sql.SQL("{} = {}").format(sql.Identifier(k), sql.Placeholder(k))
+                    for k in dates),
+                sql.Placeholder("_id")), {**dates, "_id": song_id})
         if tag_ids is not None:
             _set_tags(conn, song_id, tag_ids)
         if audio:

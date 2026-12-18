@@ -100,6 +100,7 @@ def _detail(setlist: dict) -> None:
                     if st.button("", icon=":material/play_arrow:", type="primary", help="Play",
                                  key=f"slplay_{key}", disabled=not row["has_audio"]):
                         ui.play_rows(rows, row["id"])
+                    ui.lyrics_button(row["id"], f"sl{sid}")
                     if can_move and i > 0:
                         st.button("", icon=":material/arrow_upward:", help="Move up",
                                   key=f"up_{key}", on_click=_move, args=(sid, ids, i, -1))

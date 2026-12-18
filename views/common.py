@@ -309,6 +309,27 @@ _RELEASE_FIELDS = [
 ]
 
 
+@st.dialog("Lyrics", width="large")
+def lyrics_dialog(song_id: int) -> None:
+    song = songs.get_song(song_id)
+    if song is None:
+        st.warning("That song no longer exists.")
+        return
+    st.markdown(f"### {song['title']}")
+    text = (song["lyrics"] or "").strip()
+    if not text:
+        st.caption("No lyrics added yet. Add them from Edit song.")
+        return
+    st.html('<div style="white-space:pre-wrap;line-height:1.7;font-size:15px;'
+            f'user-select:text">{escape(text)}</div>')
+
+
+def lyrics_button(song_id: int, scope: str = "") -> None:
+    """Opens the lyrics without having to play the song."""
+    if st.button("", icon="📝", help="Lyrics", key=f"lyrics_{scope}_{song_id}"):
+        lyrics_dialog(song_id)
+
+
 @st.dialog("Release details")
 def release_dialog(song_id: int) -> None:
     song = songs.get_song(song_id)

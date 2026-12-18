@@ -107,6 +107,7 @@ def _song_card(row: Row, rows: list[Row], pitch: bool) -> None:
                 return
             ui.reaction_buttons("", "owner", sid, row["my_reaction"],
                                 partial(songs.set_my_reaction, sid))
+            ui.lyrics_button(sid, st.session_state.get("page", "library"))
             with st.popover("", icon=":material/more_horiz:"):
                 if row["has_audio"]:
                     if st.button("Play next", icon=":material/playlist_play:", key=f"next_{sid}"):
