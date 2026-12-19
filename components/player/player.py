@@ -120,6 +120,12 @@ input[type=range] { flex: 1; min-width: 0; accent-color: var(--gold); height: 18
   mask-image: linear-gradient(transparent, #000 40px, #000 calc(100% - 56px), transparent); }
 .q { display: flex; align-items: center; gap: 8px; padding: 4px 4px 4px 12px; border-radius: 10px; }
 .q.now { background: #141414; color: var(--gold); }
+.q .grip { width: 28px; align-self: stretch; display: flex; align-items: center; justify-content: center;
+  color: #6B6B6B; cursor: grab; touch-action: none; user-select: none; -webkit-user-select: none; flex: none; }
+.q .grip svg { width: 18px; height: 18px; fill: none; stroke: currentColor; stroke-width: 2; stroke-linecap: round; }
+.q.drag { background: #1F1F1F; box-shadow: 0 4px 14px rgba(0,0,0,.6); position: relative; z-index: 2; }
+.q.drag .grip { cursor: grabbing; color: var(--gold); }
+.q { user-select: none; -webkit-user-select: none; }
 .q .name { flex: 1; min-width: 0; cursor: pointer; padding: 10px 0; font-size: 14px; }
 .foot { width: 100%; max-width: 560px; margin: 8px auto 0; }
 .foot .controls { margin-top: 6px; justify-content: space-between; }
@@ -160,6 +166,7 @@ const I = {
   up: '<path d="M6 15l6-6 6 6"/>',
   down: '<path d="M6 9l6 6 6-6"/>',
   x: '<path d="M6 6l12 12M18 6 6 18"/>',
+  grip: '<path d="M5 8h14M5 12h14M5 16h14"/>',
 };
 const svg = n => `<svg viewBox="0 0 24 24" aria-hidden="true">${I[n]}</svg>`;
 
@@ -293,6 +300,18 @@ function engine() {
     const [t] = P.queue.splice(i, 1);
     P.original.splice(P.original.indexOf(t), 1);
     if (i < P.index) P.index--;
+    P.pump(); P.draw();
+  };
+
+  // Drag a song to a new place in the queue. The playing song stays the playing song.
+  P.move = (from, to) => {
+    if (from === to || from < 0 || to < 0 || from >= P.queue.length || to >= P.queue.length) return;
+    const cur = P.current();
+    const [t] = P.queue.splice(from, 1);
+    P.queue.splice(to, 0, t);
+    P.index = cur ? P.queue.indexOf(cur) : -1;
+    // With shuffle off the queue is the playlist order; with it on, turning it off restores the old order.
+    if (!P.shuffle) P.original = P.queue.slice();
     P.pump(); P.draw();
   };
 
@@ -465,6 +484,48 @@ function build(P, root) {
   const q = s => box.querySelectorAll(s);
   const body = box.querySelector(".body");
   let bodyKey = "";
+  // Reordering: hold the handle and drag. Works with a finger as well as a mouse.
+  let drag = null;
+  body.addEventListener("pointerdown", e => {
+    const g = e.target.closest("[data-drag]");
+    if (!g || e.button > 0) return;
+    const row = g.parentElement;
+    drag = { row, from: +g.dataset.drag, id: e.pointerId, g, scroll: 0 };
+    g.setPointerCapture(e.pointerId);
+    row.classList.add("drag");
+    e.preventDefault();
+  });
+  const place = y => {
+    const rows = [...body.querySelectorAll(".q")].filter(r => r !== drag.row);
+    let before = null;
+    for (const r of rows) {
+      const b = r.getBoundingClientRect();
+      if (y < b.top + b.height / 2) { before = r; break; }
+    }
+    if (before) { if (drag.row.nextSibling !== before) body.insertBefore(drag.row, before); }
+    else if (body.lastChild !== drag.row) body.appendChild(drag.row);
+  };
+  body.addEventListener("pointermove", e => {
+    if (!drag || e.pointerId !== drag.id) return;
+    place(e.clientY);
+    const b = body.getBoundingClientRect();
+    drag.scroll = e.clientY < b.top + 40 ? -8 : e.clientY > b.bottom - 40 ? 8 : 0;
+    drag.y = e.clientY;
+  });
+  setInterval(() => {
+    if (drag && drag.scroll) { body.scrollTop += drag.scroll; place(drag.y); }
+  }, 30);
+  const drop = e => {
+    if (!drag || e.pointerId !== drag.id) return;
+    const to = [...body.querySelectorAll(".q")].indexOf(drag.row), from = drag.from;
+    drag.row.classList.remove("drag");
+    drag = null;
+    bodyKey = "";
+    P.move(from, to);
+    P.draw();
+  };
+  body.addEventListener("pointerup", drop);
+  body.addEventListener("pointercancel", drop);
   P.ui = () => {
     const t = P.current(), a = P.audio, live = t && P.loaded === t.id;
     box.querySelector(".bar").hidden = !t;
@@ -508,6 +569,11 @@ function build(P, root) {
       P.queue.forEach((x, i) => {
         const row = document.createElement("div");
         row.className = "q" + (i === P.index ? " now" : "");
+        const grip = document.createElement("div");
+        grip.className = "grip"; grip.dataset.drag = i;
+        grip.setAttribute("aria-label", "Drag to reorder");
+        grip.innerHTML = svg("grip");
+        row.appendChild(grip);
         const name = document.createElement("div");
         name.className = "name"; name.textContent = x.title;
         name.dataset.a = "jump"; name.dataset.i = i;
