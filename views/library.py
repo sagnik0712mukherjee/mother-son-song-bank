@@ -43,7 +43,7 @@ def _filters(pitch: bool) -> tuple[list[Row], tuple]:
                         selection_mode="multi") if names else []
     match_all = False
     if len(selected) > 1:
-        mode = st.segmented_control("Match", ["Any tag", "All tags"], default="Any tag",
+        mode = st.segmented_control("Match", ["All tags", "Any tag"], default="All tags",
                                     label_visibility="collapsed")
         match_all = mode == "All tags"
 
