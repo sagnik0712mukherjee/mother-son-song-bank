@@ -41,11 +41,11 @@ def _filters(pitch: bool) -> tuple[list[Row], tuple]:
     names = {t["id"]: t["name"] for t in all_tags}
     selected = st.pills("Mood and style", list(names), format_func=names.get,
                         selection_mode="multi") if names else []
-    match_all = False
+    match_all = True
     if len(selected) > 1:
-        mode = st.segmented_control("Match", ["All tags", "Any tag"], default="All tags",
-                                    label_visibility="collapsed")
-        match_all = mode == "All tags"
+        mode = st.radio("Match", ["Songs with ALL these tags (AND)", "Songs with ANY of these tags (OR)"],
+                        horizontal=True, label_visibility="collapsed", key="tag_match")
+        match_all = mode.startswith("Songs with ALL")
 
     with st.expander("More filters", icon=":material/tune:"):
         statuses = []
